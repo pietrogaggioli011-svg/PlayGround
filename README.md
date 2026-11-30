@@ -1,5 +1,15 @@
 # PlayGround
 
+## 🦾 Armatura d'Acciaio
+
+Sparatutto a scorrimento: pilota un eroe in armatura rossa e oro, abbatti droni, missili e il Mech corazzato.
+Apri `index.html` nel browser per giocare.
+
+- **Muoversi:** WASD / frecce (su mobile: trascina il dito)
+- **Repulsori:** Spazio / J / click (su mobile: automatico)
+- **Uniraggio:** K / Shift / tasto ⚡ (serve il reattore carico)
+- **Pausa:** P / Esc
+
 <!-- omgithub:readme:start -->
 ## 🚀 Build, play, and remix with OMGithub
 
