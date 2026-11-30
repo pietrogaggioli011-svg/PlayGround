@@ -107,9 +107,9 @@ export const MISSIONS = [
       g.introCinematic();
     },
     steps: [
-      { text: 'Premi SPAZIO per il decollo verticale', start(g, c) { g.hud.say('Buonasera. Tutti i sistemi sono verdi. Iniziamo con un decollo verticale: premi SPAZIO.', 6); },
+      { text: 'Premi SPAZIO per il decollo verticale', start(g, c) { g.hud.say('Buonasera, pilota. Sono Aura, e oggi ti insegno a volare. Lezione numero uno: premi spazio. Al resto penso io.', 7, { emotion: 'warm' }); },
         update(g, c) { return g.player.pos.y > c.pad.y + 14; } },
-      { text: 'Attraversa gli anelli olografici (W avanti, mouse per orientarti)', start(g, c) { g.hud.say('Ottimo. Muovi il mouse per orientarti e W per avanzare. Segui gli anelli tra i grattacieli.', 6); },
+      { text: 'Attraversa gli anelli olografici (W avanti, mouse per orientarti)', start(g, c) { g.hud.say('Decollo perfetto! Ora mouse per orientarti e W per avanzare. Attraversa gli anelli tra i grattacieli, senza abbracciare i palazzi.', 7, { emotion: 'excited' }); },
         update(g, c) {
           const r = c.rings[c.ringIndex];
           c.rings.forEach((ri, i) => { ri.userData.mat.color.setRGB(i === c.ringIndex ? 3 : 0.4, i === c.ringIndex ? 2.2 : 1.6, i === c.ringIndex ? 0.6 : 2.4); ri.visible = i >= c.ringIndex; });
@@ -122,32 +122,32 @@ export const MISSIONS = [
           c.progress = c.ringIndex / c.rings.length;
           return c.ringIndex >= c.rings.length;
         } },
-      { text: 'Tieni premuto SHIFT per il boost: supera 450 km/h', start(g) { g.hud.objectiveMarkers = []; g.hud.say('Perfetto. Ora i propulsori al massimo: tieni SHIFT mentre avanzi. Attenzione alla temperatura.', 6); },
+      { text: 'Tieni premuto SHIFT per il boost: supera 450 km/h', start(g) { g.hud.objectiveMarkers = []; g.hud.say('Anelli completati, e con stile. Ora la parte divertente: tieni Shift e fammi sentire i propulsori. Occhio alla temperatura.', 7, { emotion: 'excited' }); },
         update(g, c) { c.progress = clamp(g.player.speed * 3.6 / 450, 0, 1); return g.player.speed * 3.6 > 450; } },
-      { text: 'Premi X per la frenata aerea fino a fermarti', start(g) { g.hud.say('Frenata aerea: tieni X. I propulsori invertono la spinta.', 5); },
+      { text: 'Premi X per la frenata aerea fino a fermarti', start(g) { g.hud.say('Veloce, eh? Ora impariamo a fermarci: tieni ics, i propulsori invertono la spinta. Il tuo stomaco ringrazierà.', 6, { emotion: 'sarcastic' }); },
         update(g, c) { if (g.player.braking) c.braked = true; c.progress = c.braked ? clamp(1 - g.player.speed / 60, 0, 1) : 0; return c.braked && g.player.speed < 6; } },
       { text: 'Abbatti i 3 droni bersaglio con i repulsori (click sinistro)', start(g, c) {
-          g.hud.say('Ho attivato tre droni di addestramento davanti a te. Repulsori: click sinistro.', 6);
+          g.hud.say('Ho acceso tre droni di addestramento. Non hanno sentimenti, quindi non trattenerti: click sinistro per i repulsori.', 7);
           const f = g.rig.aimDir(V(0, 0, 0)); f.y = 0; f.normalize();
           const base = g.player.pos.clone().addScaledVector(f, 70);
           for (let i = 0; i < 3; i++) g.enemies.spawn('drone', base.clone().add(V(-f.z * (i - 1) * 18, 6 + i * 3, f.x * (i - 1) * 18)), { passive: true, tag: 'train', hpScale: 0.8 });
         },
         update(g, c) { const n = g.enemies.count(null, 'train'); c.progress = 1 - n / 3; return n === 0; } },
       { text: 'Tieni il tasto DESTRO per agganciare i bersagli, rilascia per i missili', start(g, c) {
-          g.hud.say('Micro-missili: tieni premuto il tasto destro per agganciare più bersagli, poi rilascia.', 6);
+          g.hud.say('Micro-missili: tieni premuto il tasto destro per agganciare più bersagli, poi rilascia. È come scrivere una lettera, ma esplosiva.', 7);
           const f = g.rig.aimDir(V(0, 0, 0)); f.y = 0; f.normalize();
           const base = g.player.pos.clone().addScaledVector(f, 140);
           for (let i = 0; i < 3; i++) g.enemies.spawn('drone', base.clone().add(V(-f.z * (i - 1) * 40, 15 + i * 8, f.x * (i - 1) * 40)), { passive: true, tag: 'train2', hpScale: 1.2 });
         },
         update(g, c) { const n = g.enemies.count(null, 'train2'); c.progress = 1 - n / 3; return n === 0; } },
       { text: 'Premi F per l\'uniraggio: distruggi il drone corazzato', start(g, c) {
-          g.hud.say('Ultimo test: l\'uniraggio dal reattore sul petto. Premi F e tienilo sul bersaglio.', 6);
+          g.hud.say('Ultimo test, il mio preferito: l\'uniraggio dal reattore sul petto. Premi effe e goditi lo spettacolo.', 7, { emotion: 'excited' });
           const f = g.rig.aimDir(V(0, 0, 0)); f.y = 0; f.normalize();
           c.heavy = g.enemies.spawn('drone', g.player.pos.clone().addScaledVector(f, 90).add(V(0, 8, 0)), { passive: true, tag: 'train3', hpScale: 7, name: 'DRONE CORAZZATO' });
           g.weapons.beamCd = 0;
         },
         update(g, c) { c.progress = c.heavy.alive ? 1 - c.heavy.hp / c.heavy.maxHp : 1; return !c.heavy.alive; } },
-      { text: 'Atterra sulla piattaforma della Torre Aegis', start(g, c) { g.hud.say('Calibrazione completata. Rientra e atterra sulla piattaforma della torre.', 5); },
+      { text: 'Atterra sulla piattaforma della Torre Aegis', start(g, c) { g.hud.say('Calibrazione completata. Rientra alla torre e atterra sulla piattaforma. Possibilmente in piedi.', 6, { emotion: 'warm' }); },
         update(g, c) {
           g.hud.objectiveMarkers = [{ pos: c.pad.clone().add(V(0, 2, 0)), label: 'PIATTAFORMA' }];
           const d = Math.hypot(g.player.pos.x - c.pad.x, g.player.pos.z - c.pad.z);
@@ -169,7 +169,7 @@ export const MISSIONS = [
         damage(d) { this.hp -= d; c.relay.userData.shield.material.opacity = 0.3; if (this.hp <= 0) this.alive = false; } };
       g.projectiles.friendlies = [c.friend];
       c.wave = 0;
-      g.hud.say('Il relè orbitale è sotto attacco. Raggiungilo prima dello sciame: usa il boost.', 6);
+      g.hud.say('Il relè orbitale è sotto attacco. Se cade, la città resta senza comunicazioni e io senza i miei podcast. Boost, subito!', 7, { emotion: 'urgent' });
     },
     cleanup(g, c) { g.city.removeBox(c.relayBox); },
     fail(g, c) { return !c.friend.alive ? 'Relè orbitale distrutto' : null; },
@@ -195,7 +195,7 @@ export const MISSIONS = [
             e.preferTarget = true;
           }
           c.waveTotal = comp[0] + comp[1] + comp[2];
-          g.hud.say(['Prima ondata: droni in arrivo.', 'Seconda ondata con cannoniera di supporto.', 'Ultima ondata: camminatori corazzati a livello strada!'][w], 4);
+          g.hud.say(['Prima ondata: droni in arrivo. Facciamo le presentazioni.', 'Seconda ondata, con una cannoniera di supporto. Hanno portato gli amici.', 'Ultima ondata: camminatori corazzati a livello strada! Grandi, lenti e molto arrabbiati.'][w], 5, { emotion: 'urgent', prio: 2 });
           audio.play('warning');
         },
         update(g, c) {
@@ -226,7 +226,7 @@ export const MISSIONS = [
       c.escort = g.enemies.spawnSquad(path[0].clone(), 4, 'drone', { path, speedScale: 1.6 });
       c.lost = 0;
       c.timeLimit = 180;
-      g.hud.say('Eccola: la CORVO-X ha il nucleo a bordo. Non perderla di vista!', 5);
+      g.hud.say('Eccola: la Corvo X ha il nostro nucleo a bordo. Ladri volanti: la mia categoria preferita da inseguire!', 6, { emotion: 'excited' });
     },
     fail(g, c) {
       if (g.mission.t > c.timeLimit) return 'La cannoniera è fuggita';
@@ -244,7 +244,7 @@ export const MISSIONS = [
           if (Math.random() < 0.01 && g.enemies.count('drone') < 3) g.enemies.spawnSquad(t.pos.clone().add(V(0, 30, 0)), 2, 'drone', { path: c.path, speedScale: 1.6 });
           return false;
         } },
-      { text: 'Recupera il nucleo: torna alla Torre Aegis', start(g, c) { g.hud.warn('lost', '', false); g.hud.say('Bersaglio abbattuto. Il nucleo è al sicuro: rientra alla torre.', 5); c.lost = 0; c.timeLimit = 1e9; },
+      { text: 'Recupera il nucleo: torna alla Torre Aegis', start(g, c) { g.hud.warn('lost', '', false); g.hud.say('Presa! Il nucleo è al sicuro. Rientriamo alla torre, ti sei guadagnato un applauso. Lo faccio io: clap clap.', 6, { emotion: 'proud' }); c.lost = 0; c.timeLimit = 1e9; },
         update(g, c) {
           const pad = g.city.towerPad;
           g.hud.objectiveMarkers = [{ pos: pad.clone().add(V(0, 2, 0)), label: 'TORRE' }];
@@ -273,7 +273,7 @@ export const MISSIONS = [
       g.enemies.spawn('walker', V(roadX(9), 0, 0));
       g.enemies.spawn('walker', V(roadX(13), 0, 200));
       g.enemies.spawnSquad(V(0, 180, 0), 4, 'drone');
-      g.hud.say('Cinque edifici in fiamme con civili intrappolati. Avvicinati e resta in hovering sopra di loro.', 6);
+      g.hud.say('Cinque edifici in fiamme, civili sui tetti. Avvicinati e resta in volo stazionario sopra di loro: le capsule di evacuazione le chiamo io.', 7, { emotion: 'concerned' });
     },
     fail(g, c) { return g.mission.t > c.timeLimit ? 'Tempo scaduto' : null; },
     steps: [
@@ -336,9 +336,9 @@ export const MISSIONS = [
         g.rig.initialized = false;
         c.titan.active = true;
         c.titan.home.copy(c.titan.pos);
-        g.hud.say('È il TITAN. Il nucleo sul petto è il suo punto debole: danno doppio.', 5);
+        g.hud.say('È il Titan. Grosso, brutto e con un punto debole luminoso proprio sul petto. Mira lì: danno doppio.', 6, { emotion: 'excited' });
       });
-      g.hud.say('Rilevo un oggetto massiccio in caduta sulla piazza centrale…', 4);
+      g.hud.say('Rilevo un oggetto enorme in caduta sulla piazza centrale. Spero sia un meteorite. Non è un meteorite.', 6, { emotion: 'concerned' });
     },
     steps: [
       { text: 'Distruggi il TITAN', update(g, c, dt) {
@@ -379,7 +379,7 @@ export class MissionRunner {
     this.active = { def, c, step: -1, t: 0, earned: 0, damageTaken: 0, ended: false };
     const g = this.g;
     c.unsubs.push(bus.on('playerHit', ({ amount }) => { if (this.active) this.active.damageTaken += amount; }));
-    c.unsubs.push(bus.on('bossPhase', ({ phase }) => g.hud.say(phase === 2 ? 'Il TITAN sta richiamando rinforzi e lanciando missili!' : 'Fase finale: attenzione al raggio laser dalla testa!', 4)));
+    c.unsubs.push(bus.on('bossPhase', ({ phase }) => g.hud.say(phase === 2 ? 'Il Titan chiama rinforzi e scalda i missili. Sta perdendo la calma: ottimo segno!' : 'Fase finale! Occhio al laser dalla testa. Un ultimo sforzo e lo mandiamo in pensione.', 5, { emotion: 'urgent', prio: 2 })));
     c.unsubs.push(bus.on('bossTelegraph', ({ kind }) => g.hud.toast(kind === 'laser' ? '⚠ RAGGIO IN CARICA' : '⚠ SALVA DI MISSILI')));
     def.setup(g, c);
     this._next();
@@ -419,7 +419,7 @@ export class MissionRunner {
     save.addCredits(total);
     save.completeMission(a.def.id, a.t);
     audio.play('powerup');
-    g.hud.say('Missione compiuta. Ottimo lavoro.', 4);
+    g.hud.say(['Missione compiuta! Sapevo che ce l\'avresti fatta. Va bene, lo speravo moltissimo.', 'Missione compiuta. Nova Meridian ti deve un favore. Io ne tengo il conto.', 'Fatto! Questa la racconteremo a lungo. Io soprattutto.'][Math.floor(Math.random() * 3)], 5, { emotion: 'proud', prio: 3 });
     setTimeout(() => g.onMissionEnd?.(true, { def: a.def, time: a.t, earned: a.earned, reward: a.def.reward, timeBonus, total, kills: g.enemies.kills, damage: Math.round(a.damageTaken), accuracy: g.weapons.shots ? Math.round((g.weapons.hits / g.weapons.shots) * 100) : 0 }), 2500);
   }
 
@@ -429,7 +429,7 @@ export class MissionRunner {
     a.ended = true;
     const g = this.g;
     audio.play('warning');
-    g.hud.say(`Missione fallita: ${reason}.`, 4);
+    g.hud.say(`Missione fallita: ${reason.toLowerCase()}. Respira: i migliori piloti cadono, poi si rialzano. Riproviamo?`, 5, { emotion: 'warm', prio: 3 });
     setTimeout(() => g.onMissionEnd?.(false, { def: a.def, reason, time: a.t, kills: g.enemies.kills }), 2200);
   }
 

@@ -42,9 +42,25 @@ export class HUD {
     if (progress !== null) $('obj-progress').style.width = `${clamp(progress, 0, 1) * 100}%`;
   }
 
-  say(text, dur = 4) {
-    this.subQueue.push({ text, dur });
+  /**
+   * Fa parlare A.U.R.A. opts: { emotion, prio } — prio 0 = chiacchiera (scartata se è già occupata),
+   * 1 = normale, 2 = importante (passa davanti), 3 = critica (interrompe la frase in corso).
+   */
+  say(text, dur = 4, opts = {}) {
+    const prio = opts.prio ?? 1, item = { text, dur, emotion: opts.emotion || 'neutral', prio };
+    if (prio === 0 && (this.subQueue.length || this.subTimer > 0)) return false;
+    if (prio >= 2) {
+      this.subQueue = this.subQueue.filter((q) => q.prio >= prio);
+      const i = this.subQueue.findIndex((q) => q.prio < prio);
+      this.subQueue.splice(i < 0 ? this.subQueue.length : i, 0, item);
+      if (prio >= 3 && this.subTimer > 0) { voice.stop(); this.subTimer = 0; }
+    } else {
+      if (this.subQueue.length > 3) this.subQueue.shift();
+      this.subQueue.push(item);
+    }
+    return true;
   }
+  get busy() { return this.subTimer > 0 || this.subQueue.length > 0; }
   toast(text) {
     const d = document.createElement('div');
     d.className = 'toast'; d.textContent = text;
@@ -167,11 +183,12 @@ export class HUD {
     if (this.subTimer <= 0) {
       if (this.subQueue.length) {
         const s = this.subQueue.shift();
-        sub.innerHTML = `<b>A.U.R.A.</b> · ${s.text}`;
+        sub.innerHTML = `<b>A.U.R.A.</b><span class="wave"><i></i><i></i><i></i><i></i><i></i></span> ${s.text}`;
+        sub.className = 'speaking emo-' + s.emotion;
         sub.style.opacity = 1;
         // Con la voce attiva il sottotitolo resta finché A.U.R.A. non ha finito di parlare.
         const id = (this.subId = (this.subId || 0) + 1);
-        const spoken = voice.speak(s.text, { onend: () => { if (this.subId === id) this.subTimer = Math.min(this.subTimer, 0.6); } });
+        const spoken = voice.speak(s.text, { emotion: s.emotion, onend: () => { if (this.subId === id) { this.subTimer = Math.min(this.subTimer, 0.6); sub.classList.remove('speaking'); } } });
         this.subTimer = spoken ? Math.max(s.dur, 30) : s.dur;
       } else sub.style.opacity = 0;
     }

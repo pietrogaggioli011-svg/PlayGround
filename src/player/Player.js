@@ -109,6 +109,7 @@ export class Player {
   }
 
   update(dt, a, rig) {
+    this.stepRig = rig;
     this.acc += dt;
     let steps = 0;
     while (this.acc >= STEP && steps < 8) { this.prevPos.copy(this.pos); this._physics(STEP, a, rig); this.acc -= STEP; steps++; }
@@ -142,8 +143,8 @@ export class Player {
     if (this.state === 'ground') {
       // A terra: decollo in due tempi. Anticipazione (accovacciata mentre i propulsori si caricano),
       // poi slancio esplosivo. Una volta iniziato, il decollo prosegue anche se si rilascia il tasto.
-      this.vel.set(0, 0, 0);
       if (this.prepT > 0) {
+        this.vel.set(0, 0, 0);
         this.prepT += dt;
         if (this.prepT >= 0.32) this._launch(rig);
         return;
@@ -154,10 +155,10 @@ export class Player {
         this.armor.play('crouch', { hold: true });
         audio.play('spool');
         bus.emit('takeoffPrep', {});
-      } else if ((Math.abs(a.forward) > 0.1 || Math.abs(a.right) > 0.1) && this.landTimer < 0.4) {
-        this.state = 'air';
-        this.vel.y = 4;
+        this.vel.set(0, 0, 0);
+        return;
       }
+      this._walk(dt, a, flatF, right);
       return;
     }
 
@@ -240,6 +241,41 @@ export class Player {
     if (Math.abs(this.pos.x) > lim) { this.pos.x = Math.sign(this.pos.x) * lim; this.vel.x *= -0.3; }
     if (Math.abs(this.pos.z) > lim) { this.pos.z = Math.sign(this.pos.z) * lim; this.vel.z *= -0.3; }
     if (this.pos.y > 2600) { this.pos.y = 2600; this.vel.y = Math.min(0, this.vel.y); }
+  }
+
+  /** Camminata/corsa a terra (Shift = corsa). Scendendo da un bordo si passa al volo. */
+  _walk(dt, a, flatF, right) {
+    const mv = this._mv || (this._mv = new THREE.Vector3());
+    mv.set(0, 0, 0).addScaledVector(flatF, a.forward).addScaledVector(right, a.right);
+    const amount = Math.min(1, mv.length());
+    const canMove = this.landTimer < 0.35 && this.alive;
+    const maxSp = a.boost ? 7.8 : 3.4;
+    if (amount > 0.05 && canMove) mv.normalize().multiplyScalar(maxSp * amount); else mv.set(0, 0, 0);
+    // Accelerazione e frenata con un po' di peso (l'armatura non parte né si ferma di colpo).
+    const k = 1 - Math.exp(-(mv.lengthSq() > this.vel.lengthSq() ? 6 : 9) * dt);
+    this.vel.x += (mv.x - this.vel.x) * k;
+    this.vel.z += (mv.z - this.vel.z) * k;
+    this.vel.y = 0;
+    this.pos.x += this.vel.x * dt;
+    this.pos.z += this.vel.z * dt;
+    const c = this.city.collideSphere(this.pos, 0.5, this.collision);
+    if (c.hit && c.ny < 0.5) { const vn = this.vel.x * c.nx + this.vel.z * c.nz; if (vn < 0) { this.vel.x -= c.nx * vn; this.vel.z -= c.nz * vn; } }
+    // Appoggio: tetto, piattaforma o strada sotto i piedi.
+    const support = this.city.heightAt(this.pos.x, this.pos.z);
+    const feet = this.pos.y - 1.12;
+    if (support < feet - 0.6) { this.state = 'air'; this.landTimer = 0; return; }
+    this.pos.y = Math.max(support, 0) + 1.12;
+    this.walkDist = (this.walkDist || 0) + Math.hypot(this.vel.x, this.vel.z) * dt;
+  }
+
+  _footstep(side, k) {
+    if (this.state !== 'ground') return;
+    audio.play('step', this.pos, k);
+    if (k > 0.7) {
+      const foot = this.armor.getEmitterWorld('foot' + side, this._fp || (this._fp = new THREE.Vector3()));
+      this.fx.p.smoke.emit({ x: foot.x, y: foot.y, z: foot.z, vx: (Math.random() - 0.5) * 2, vy: 0.6, vz: (Math.random() - 0.5) * 2, color: [0.42, 0.4, 0.37], size: 0.4, size1: 1.6, life: 0.8, alpha: 0.35, drag: 2 });
+    }
+    this.stepRig?.addTrauma(0.025 * k);
   }
 
   _launch(rig) {
@@ -325,10 +361,21 @@ export class Player {
     m.ay = this.accSmooth.y;
     m.speed = sp; m.air = this.state === 'air' && this.alive;
     m.boost = this.boosting ? 1 : 0;
+    // Velocità nel sistema del corpo (per la blend space dell'hovering), normalizzata su ~18 m/s.
+    m.vF = clamp((this.vel.x * fx + this.vel.z * fz) / 18, -1, 1);
+    m.vR = clamp((-this.vel.x * fz + this.vel.z * fx) / 18, -1, 1);
+    m.vU = clamp(this.vel.y / 18, -1, 1);
+    m.groundSpeed = this.state === 'ground' ? horiz : 0;
+    if (!an.onStep) an.onStep = (side, k) => this._footstep(side, k);
 
     if (this.state === 'ground') {
       if (this.landTimer <= 0 && this.prepT <= 0) A.setPose('idle', 5);
-      yawT = this.alive && this.landTimer <= 0 ? rig.yaw + Math.PI : this.yaw;
+      // Camminando il corpo si gira nella direzione di marcia; mirando resta rivolto alla camera.
+      const aiming = a.fire || a.missile || this.poseOverride;
+      if (!this.alive || this.landTimer > 0) yawT = this.yaw;
+      else if (horiz > 0.6 && !aiming) yawT = Math.atan2(this.vel.x, this.vel.z);
+      else yawT = rig.yaw + Math.PI;
+      m.yawRate = wrapAngle(this.yaw - this.prevYaw) / Math.max(dt, 1e-4);
       A.setThrust({ hands: 0, feet: this.prepT > 0 ? 0.25 + this.prepT * 2 : 0.05, back: 0, boost: 0 });
       this.thrustVis = damp(this.thrustVis, this.prepT > 0 ? 0.6 : 0, 4, dt);
       m.thrust = this.thrustVis;

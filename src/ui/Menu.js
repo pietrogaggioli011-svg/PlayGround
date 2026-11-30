@@ -43,6 +43,10 @@ export class Menu {
   _render() {
     const cur = this.current;
     for (const s of document.querySelectorAll('#ui .screen')) s.classList.toggle('hidden', s.id !== 'scr-' + cur);
+    // A.U.R.A. commenta la prima visita di ogni sezione.
+    this._visited ||= new Set();
+    const aCat = { missions: 'menuMissions', custom: 'menuCustom', free: 'menuFree' }[cur];
+    if (aCat && !this._visited.has(cur)) { this._visited.add(cur); this.app.auraMenu?.(aCat, cur === 'custom' ? 'sarcastic' : 'warm'); }
     if (cur === 'missions') this._buildMissions();
     if (cur === 'custom') { this._buildSchemes(); this._buildUpgrades(); this._buildStats(); }
     if (cur === 'settings') this._syncSettings();
@@ -193,7 +197,7 @@ export class Menu {
       b.setAttribute('data-nav', '');
       const hex = (c) => '#' + c.toString(16).padStart(6, '0');
       b.innerHTML = `<span class="sw"><i style="background:${hex(s.primary)}"></i><i style="background:${hex(s.secondary)}"></i><i style="background:${hex(s.glow)}"></i></span>${s.name}`;
-      b.addEventListener('click', () => { save.setScheme(id); this.app.lab.setScheme(id); if (settings.get('armorModel') === 'hd') settings.set('armorModel', 'procedural'); this._buildSchemes(); this._focus(); });
+      b.addEventListener('click', () => { save.setScheme(id); this.app.lab.setScheme(id); this.app.auraMenu?.('menuScheme', 'warm'); if (settings.get('armorModel') === 'hd') settings.set('armorModel', 'procedural'); this._buildSchemes(); this._focus(); });
       list.appendChild(b);
     }
   }
@@ -213,7 +217,7 @@ export class Menu {
       b.textContent = max ? 'MASSIMO' : `${cost.toLocaleString('it-IT')} CR`;
       b.disabled = max || save.data.credits < cost;
       b.addEventListener('click', () => {
-        if (save.buy(key)) { audio.play('powerup'); this.app.lab.testPods(); }
+        if (save.buy(key)) { audio.play('powerup'); this.app.lab.testPods(); this.app.auraMenu?.('menuUpgrade', 'proud'); }
         this._buildUpgrades(); this._buildStats(); this._focus();
       });
       d.appendChild(b);

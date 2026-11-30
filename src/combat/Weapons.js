@@ -220,7 +220,7 @@ export class Weapons {
     }
     this.missileRegen = 0;
     this.locks = [];
-    if (k) { g.rig.addTrauma(0.12); g.input.vibrate(0.3, 0.4, 120); A.play('missileBrace'); }
+    if (k) { g.rig.addTrauma(0.12); g.input.vibrate(0.3, 0.4, 120); A.play('missileBrace'); bus.emit('missilesLaunched', { count: k }); }
   }
 
   _updateBeam(dt, dir) {

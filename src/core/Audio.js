@@ -290,6 +290,12 @@ class AudioSystem {
       case 'powerup':
         [523, 659, 784, 1046].forEach((f, i) => this._tone({ freq: f, dur: 0.35, type: 'triangle', vol: 0.06, delay: i * 0.08, reverb: true }));
         break;
+      case 'step':
+        // Passo dell'armatura: tonfo metallico con servo.
+        this._tone({ freq: 70, end: 45, dur: 0.16, type: 'sine', vol: 0.22 * a });
+        this._noise({ dur: 0.09, vol: 0.1 * a, type: 'bandpass', freq: 2200, end: 900 });
+        this._tone({ freq: 520 + Math.random() * 80, end: 380, dur: 0.07, type: 'square', vol: 0.025 * a, filter: { type: 'lowpass', freq: 1600 } });
+        break;
       case 'boostStart':
         this._noise({ dur: 0.9, vol: 0.35, type: 'bandpass', freq: 500, end: 3500, reverb: true });
         this._tone({ freq: 90, end: 220, dur: 0.6, type: 'sawtooth', vol: 0.12, filter: { type: 'lowpass', freq: 600 } });

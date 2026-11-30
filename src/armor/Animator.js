@@ -36,7 +36,13 @@ export class Animator {
     this.clips = [];
     this.rootY = 0;          // offset verticale del corpo richiesto dalle clip (accovacciarsi, atterrare)
     this.rootPitch = 0;      // inclinazione aggiuntiva richiesta dalle clip
-    this.motion = { ax: 0, ay: 0, az: 0, yawRate: 0, thrust: 0, boost: 0, air: false, speed: 0 };
+    this.motion = { ax: 0, ay: 0, az: 0, yawRate: 0, thrust: 0, boost: 0, air: false, speed: 0, groundSpeed: 0, vF: 0, vR: 0, vU: 0 };
+    this.gaitPhase = 0;
+    this.gaitW = 0;          // peso del ciclo del passo (0 = fermo)
+    this.runW = 0;           // 0 = camminata, 1 = corsa
+    this.gaitY = 0;
+    this.onStep = null;      // callback(lato, intensità) a ogni appoggio del piede
+    this._lastCos = 1;
     this.t = 0;
     this.state = {};
     for (const n of ANIMATED) {
@@ -152,7 +158,8 @@ export class Animator {
         if (this._sampleClip(c, n, tg, tmp)) for (let k = 0; k < 3; k++) tg[k] += (tmp[k] - tg[k]) * c.w;
       }
     }
-    this._secondary(m);
+    this._secondary(m, dt);
+    this.rootY += this.gaitY;
 
     // Molle del secondo ordine (Euler per asse), stabili a qualsiasi dt.
     for (const n of ANIMATED) {
@@ -171,8 +178,78 @@ export class Animator {
     }
   }
 
+  /**
+   * Ciclo del passo procedurale: la falcata è proporzionata alla velocità (i piedi non "pattinano"),
+   * bacino che sale/scende e ruota, busto in controrotazione, braccia in controfase, ginocchio che si
+   * piega in fase di volo, caviglia che spinge in uscita. Camminata e corsa si fondono con la velocità.
+   * Anche girando sul posto si fanno piccoli passi.
+   */
+  _gait(m, dt) {
+    const T = this._target;
+    const turnSteps = Math.min(1, Math.abs(m.yawRate) / 2.2) * (m.groundSpeed < 0.4 ? 1 : 0);
+    const sp = Math.max(m.groundSpeed, turnSteps * 1.4);
+    const want = Math.min(1, sp / 1.1);
+    this.gaitW += (want - this.gaitW) * (1 - Math.exp(-8 * dt));
+    this.runW += ((sp > 4.2 ? Math.min(1, (sp - 4.2) / 2.8) : 0) - this.runW) * (1 - Math.exp(-5 * dt));
+    const w = this.gaitW, r = this.runW;
+    if (w < 0.01) { this.gaitY = 0; return; }
+    const stride = 1.35 + r * 1.05;                       // metri per ciclo completo
+    this.gaitPhase += ((sp * dt) / stride) * Math.PI * 2;
+    const ph = this.gaitPhase, s = Math.sin(ph), c = Math.cos(ph);
+    const hipA = (0.32 + r * 0.32) * w, kneeA = (0.55 + r * 0.8) * w, armA = (0.28 + r * 0.42) * w;
+    // Gambe: la sinistra avanza quando s > 0 (x negativo = coscia in avanti).
+    T.hipL[0] += -s * hipA; T.hipR[0] += s * hipA;
+    T.kneeL[0] += Math.pow(Math.max(0, c), 1.4) * kneeA + 0.06 * w + r * 0.12 * w;
+    T.kneeR[0] += Math.pow(Math.max(0, -c), 1.4) * kneeA + 0.06 * w + r * 0.12 * w;
+    T.ankleL[0] += (Math.max(0, c) * 0.3 - s * 0.15) * w;
+    T.ankleR[0] += (Math.max(0, -c) * 0.3 + s * 0.15) * w;
+    // Bacino: rollio verso la gamba d'appoggio, rotazione con la gamba che avanza.
+    T.pelvis[2] += s * (0.045 - r * 0.02) * w;
+    T.pelvis[1] += s * (0.1 + r * 0.06) * w;
+    T.spine[1] -= s * (0.09 + r * 0.05) * w;
+    T.chest[1] -= s * 0.05 * w;
+    // Busto inclinato in avanti nella corsa, testa che compensa per guardare avanti.
+    const lean = (0.05 + r * 0.24) * w;
+    T.spine[0] += lean; T.neck[0] -= lean * 0.7;
+    // Braccia in controfase, gomiti più piegati nella corsa.
+    T.shoulderL[0] += s * armA; T.shoulderR[0] -= s * armA;
+    T.shoulderL[2] -= 0.06 * w; T.shoulderR[2] += 0.06 * w;
+    T.elbowL[0] += -(0.25 + r * 1.1) * w - Math.max(0, -s) * 0.25 * w;
+    T.elbowR[0] += -(0.25 + r * 1.1) * w - Math.max(0, s) * 0.25 * w;
+    // Bacino che sale a metà appoggio e scende all'impatto del tallone (2 volte per ciclo).
+    const bob = (0.045 + r * 0.05) * w;
+    this.gaitY = bob * (0.35 - Math.abs(s)) - r * 0.06 * w;
+    // Appoggio del piede quando il coseno cambia segno.
+    if (Math.sign(c) !== Math.sign(this._lastCos) && w > 0.4) this.onStep?.(c > 0 ? 'R' : 'L', 0.4 + r * 0.6);
+    this._lastCos = c;
+  }
+
+  /**
+   * Blend space dell'hovering (velocità nel sistema del corpo): avanti le gambe restano indietro,
+   * indietro le gambe vanno avanti e i palmi spingono, di lato gli arti oscillano verso l'esterno,
+   * salendo le punte si allungano, scendendo le ginocchia si alzano.
+   */
+  _hoverBlend(m) {
+    const T = this._target;
+    const hov = Math.min(1, Math.max(0, 1 - m.speed / 28) * 1.35);
+    if (hov <= 0) return;
+    const f = Math.max(0, m.vF), b = Math.max(0, -m.vF), rt = m.vR, up = Math.max(0, m.vU), dn = Math.max(0, -m.vU);
+    for (const s of ['L', 'R']) {
+      T['hip' + s][0] += (f * 0.32 - b * 0.42 - dn * 0.25) * hov;
+      T['knee' + s][0] += (f * 0.3 + b * 0.55 + dn * 0.45 - up * 0.15) * hov;
+      T['ankle' + s][0] += (f * 0.25 + up * 0.3) * hov;
+      T['shoulder' + s][0] += (f * 0.3 - b * 0.45) * hov;
+      T['elbow' + s][0] -= b * 0.25 * hov;
+      T['hip' + s][2] += rt * 0.3 * hov;
+      T['shoulder' + s][2] += rt * 0.22 * hov;
+    }
+    T.spine[0] += (f * 0.12 - b * 0.12) * hov;
+    T.spine[2] += -rt * 0.08 * hov;
+    T.neck[0] -= f * 0.1 * hov;
+  }
+
   // Moto secondario: tutto si somma ai target, le molle lo rendono morbido.
-  _secondary(m) {
+  _secondary(m, dt) {
     const T = this._target, t = this.t;
     const ax = Math.max(-1, Math.min(1, m.ax / 40)), az = Math.max(-1, Math.min(1, m.az / 40)), ay = Math.max(-1, Math.min(1, m.ay / 30));
     const turn = Math.max(-1, Math.min(1, m.yawRate / 2.5));
@@ -199,11 +276,15 @@ export class Animator {
       T.hipL[0] += Math.sin(t * 1.3) * 0.05 * hov; T.hipR[0] += Math.sin(t * 1.3 + 2.2) * 0.05 * hov;
       T.kneeL[0] += (Math.sin(t * 1.3 + 0.6) * 0.5 + 0.5) * 0.08 * hov; T.kneeR[0] += (Math.sin(t * 1.3 + 2.8) * 0.5 + 0.5) * 0.08 * hov;
       T.shoulderL[2] += Math.sin(t * 0.9) * 0.03 * hov; T.shoulderR[2] -= Math.sin(t * 0.9 + 1) * 0.03 * hov;
+      this._hoverBlend(m);
+      this.gaitW = Math.max(0, this.gaitW - dt * 4);
+      this.gaitY = 0;
     } else {
-      // A terra: piccolo spostamento del peso.
-      const sw = Math.sin(t * 0.5);
+      // A terra: piccolo spostamento del peso da fermi, ciclo del passo in movimento.
+      const sw = Math.sin(t * 0.5) * (1 - this.gaitW);
       T.pelvis[2] += sw * 0.02; T.spine[2] -= sw * 0.015;
       T.hipL[2] -= sw * 0.015; T.hipR[2] -= sw * 0.015;
+      this._gait(m, dt);
     }
     // Respiro.
     const br = Math.sin(t * 1.6);

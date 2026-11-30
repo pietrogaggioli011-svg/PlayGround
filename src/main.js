@@ -11,6 +11,7 @@ import { Menu } from './ui/Menu.js';
 import { MISSIONS } from './game/Missions.js';
 import { AssetRegistry } from './assets/AssetRegistry.js';
 import { voice } from './core/Voice.js';
+import { LineBag, LINES } from './game/Aura.js';
 
 const $ = (id) => document.getElementById(id);
 const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -60,8 +61,7 @@ class App {
       if (!this.greeted && this.mode === 'menu') {
         this.greeted = true;
         const h = new Date().getHours();
-        const saluto = h < 13 ? 'Buongiorno' : h < 18 ? 'Buon pomeriggio' : 'Buonasera';
-        setTimeout(() => voice.speak(`${saluto}. Aura online. L'armatura Mark sette è pronta al decollo.`), 300);
+        setTimeout(() => this.auraMenu(h >= 5 && h < 17 ? 'menuGreetDay' : h >= 17 && h < 23 ? 'menuGreetEvening' : 'menuGreetNight', 'warm'), 300);
       }
     };
     addEventListener('pointerdown', unlockAudio);
@@ -71,6 +71,20 @@ class App {
     this.last = performance.now();
     requestAnimationFrame((t) => this.loop(t));
     window.__app = this;
+  }
+
+  /** A.U.R.A. nel menu: sottotitolo + voce, con frasi a rotazione. */
+  auraMenu(cat, emotion = 'warm', interrupt = false) {
+    this._menuBag ||= new LineBag();
+    const text = this._menuBag.pick(cat);
+    if (!text) return;
+    const el = $('menu-aura');
+    el.innerHTML = `<b>A.U.R.A.</b>${text}`;
+    el.style.opacity = 1;
+    clearTimeout(this._menuAuraT);
+    const hide = () => { el.style.opacity = 0; };
+    const spoken = voice.speak(text, { emotion, interrupt, onend: () => { this._menuAuraT = setTimeout(hide, 600); } });
+    if (!spoken) this._menuAuraT = setTimeout(hide, Math.max(2500, text.length * 70));
   }
 
   fade(on, white = false) {
@@ -113,7 +127,7 @@ class App {
     this.input.wantLock = true;
     this.input.requestLock();
     this.lab.setView('main');
-    voice.speak('Armatura sigillata. Propulsori al massimo.', { interrupt: true });
+    this.auraMenu('menuSuitUp', 'excited', true);
     this.lab.suitUp(() => {
       this.fade(true, true);
       setTimeout(() => this._enterGame(opts), 650);

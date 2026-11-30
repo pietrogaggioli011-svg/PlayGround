@@ -107,6 +107,18 @@ html, body {
 @keyframes blink { from { opacity: 1; } to { opacity: 0.45; } }
 #subtitles { position: absolute; bottom: 120px; left: 50%; transform: translateX(-50%); max-width: min(760px, 80vw); text-align: center; font-size: 20px; font-weight: 600; color: #eafaff; text-shadow: 0 2px 6px #000, 0 0 10px rgba(127, 233, 255, 0.5); opacity: 0; transition: opacity 0.3s; }
 #subtitles b { color: var(--cyan); letter-spacing: 2px; }
+#subtitles .wave { display: inline-flex; align-items: center; gap: 2px; height: 16px; margin: 0 8px 0 6px; vertical-align: middle; }
+#subtitles .wave i { width: 3px; height: 4px; background: var(--cyan); box-shadow: 0 0 6px var(--cyan); border-radius: 1px; }
+#subtitles.speaking .wave i { animation: auraWave 0.42s ease-in-out infinite alternate; }
+#subtitles.speaking .wave i:nth-child(2) { animation-delay: 0.08s; } #subtitles.speaking .wave i:nth-child(3) { animation-delay: 0.16s; }
+#subtitles.speaking .wave i:nth-child(4) { animation-delay: 0.05s; } #subtitles.speaking .wave i:nth-child(5) { animation-delay: 0.12s; }
+@keyframes auraWave { from { height: 3px; } to { height: 15px; } }
+#subtitles.emo-excited b, #subtitles.emo-proud b { color: var(--gold); }
+#subtitles.emo-excited .wave i, #subtitles.emo-proud .wave i { background: var(--gold); box-shadow: 0 0 6px var(--gold); }
+#subtitles.emo-concerned b, #subtitles.emo-urgent b { color: #ff8a8a; }
+#subtitles.emo-concerned .wave i, #subtitles.emo-urgent .wave i { background: #ff8a8a; box-shadow: 0 0 6px #ff8a8a; }
+#menu-aura { position: absolute; left: 50%; bottom: 46px; transform: translateX(-50%); max-width: min(720px, 86vw); text-align: center; font-size: 18px; font-weight: 600; color: #eafaff; text-shadow: 0 2px 6px #000; opacity: 0; transition: opacity 0.4s; pointer-events: none; z-index: 11; }
+#menu-aura b { color: var(--cyan); letter-spacing: 2px; margin-right: 6px; }
 #toasts { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .toast { font-weight: 700; font-size: 18px; color: var(--gold); animation: toastUp 1.4s forwards; text-shadow: 0 0 8px rgba(242, 193, 78, 0.7); }
 @keyframes toastUp { 0% { opacity: 0; transform: translateY(10px); } 15% { opacity: 1; transform: translateY(0); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-24px); } }

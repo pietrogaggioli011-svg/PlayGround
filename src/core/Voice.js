@@ -5,6 +5,11 @@ import { settings } from './Settings.js';
 import { audio } from './Audio.js';
 
 const PREFERRED = ['natural', 'neural', 'online', 'google', 'elsa', 'isabella', 'alice', 'federica', 'paola', 'silvia', 'giulia', 'francesca', 'bianca', 'carla', 'emma'];
+// Intonazione per emozione: [velocità, tono]. Dà carattere alla voce di A.U.R.A.
+export const PROSODY = {
+  neutral: [1.04, 1.02], excited: [1.14, 1.1], calm: [0.98, 1.0], concerned: [0.97, 0.94],
+  sarcastic: [1.0, 1.07], proud: [1.03, 1.06], urgent: [1.17, 1.04], warm: [0.99, 1.04],
+};
 const MALE = ['diego', 'cosimo', 'luca', 'giuseppe', 'benigno', 'calogero', 'gianni', 'roberto', 'rinaldo'];
 
 class VoiceSystem {
@@ -51,7 +56,7 @@ class VoiceSystem {
   }
 
   /** Pronuncia una frase. Chiama onend al termine (o subito se la voce è disattivata/non disponibile). */
-  speak(text, { onend, beep = true, interrupt = false } = {}) {
+  speak(text, { onend, beep = true, interrupt = false, emotion = 'neutral' } = {}) {
     const done = () => { this.speaking = false; onend?.(); };
     if (!this.synth || !settings.get('voice')) { done(); return false; }
     const vol = settings.get('voiceVol') * Math.pow(settings.get('master'), 1.5);
@@ -61,8 +66,9 @@ class VoiceSystem {
     u.lang = 'it-IT';
     const v = this.pick();
     if (v) u.voice = v;
-    u.rate = 1.04;
-    u.pitch = 1.02;
+    const [rate, pitch] = PROSODY[emotion] || PROSODY.neutral;
+    u.rate = rate;
+    u.pitch = pitch;
     u.volume = Math.min(1, vol);
     let finished = false;
     const end = () => { if (!finished) { finished = true; done(); } };

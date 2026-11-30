@@ -34,7 +34,8 @@ Poi apri `http://localhost:8000` in Chrome, Edge o Firefox.
 | A / D | Stick sinistro | Laterale |
 | Spazio | A | Decollo verticale / sali |
 | Ctrl / C | B | Scendi |
-| Shift | LB / L3 | Boost (scalda i propulsori) |
+| Shift | LB / L3 | Boost (scalda i propulsori); a terra: corsa |
+| W A S D a terra | Stick sinistro | Camminata (con Shift: corsa) |
 | X | RB | Frenata aerea |
 | Q / E | X (+ stick) | Schivata a tonneau (breve invulnerabilità) |
 | Click sinistro | RT | Repulsori |
@@ -48,7 +49,7 @@ Poi apri `http://localhost:8000` in Chrome, Edge o Firefox.
 - **PLAY**: 5 missioni (tutorial di volo con anelli olografici, difesa del relè a ondate, inseguimento aereo, soccorso sui tetti in fiamme, boss TITAN in tre fasi).
 - **FREE ROAM**: esplorazione libera con orario (alba, giorno, tramonto, notte), meteo (sereno, nuvoloso, temporale con pioggia e fulmini), ciclo giorno/notte e pattuglie nemiche che danno crediti.
 - **ARMOR CUSTOMIZATION**: 6 schemi colore, 6 potenziamenti acquistabili con i crediti, diagnostica (maschera, propulsori, pose, lanciamissili).
-- **A.U.R.A.**: l'assistente di bordo parla in italiano con la sintesi vocale del browser (sottotitoli sincronizzati, saluto nel menu, avvisi in combattimento). Nelle impostazioni puoi attivarla o disattivarla, scegliere la voce e regolarne il volume. Chrome ed Edge includono voci italiane; su altri browser serve una voce italiana installata nel sistema.
+- **A.U.R.A.** (`src/game/Aura.js`): assistente di bordo con personalità — brillante, ironica e leale. Commenta decolli, atterraggi eroici, schianti, combo di abbattimenti, record di velocità, schivate, meteo e orario, chiacchiera nei momenti di calma e cambia intonazione in base all'emozione (entusiasta, preoccupata, sarcastica, orgogliosa…). Le battute ruotano senza ripetizioni e le emergenze hanno la precedenza sulle chiacchiere. Parla in italiano con la sintesi vocale del browser (sottotitoli sincronizzati, saluto nel menu, avvisi in combattimento). Nelle impostazioni puoi attivarla o disattivarla, scegliere la voce e regolarne il volume. Chrome ed Edge includono voci italiane; su altri browser serve una voce italiana installata nel sistema.
 - **SETTINGS**: qualità, risoluzione (nativa / 1080p / 1440p / 4K) e scala di rendering, FOV, sensibilità, inverti Y, vibrazione, volumi, intensità del tremolio camera, riduzione dei flash.
 
 ### Struttura
@@ -69,6 +70,8 @@ src/ui        HUD, menu, laboratorio 3D
 Le animazioni sono procedurali e a strati (`src/armor/Animator.js`, `src/armor/Clips.js`):
 
 - **posa base** con dissolvenza morbida tra hovering, volo, boost, frenata;
+- **camminata e corsa** con ciclo del passo procedurale (falcata proporzionata alla velocità, bacino che oscilla e ruota, braccia in controfase, passi metallici, piccoli passi girando sul posto);
+- **blend space dell'hovering**: il corpo e gli arti reagiscono alla direzione del movimento (avanti, indietro, di lato, su, giù);
 - **clip cinematografiche** a keyframe con easing (anticipazione → azione → recupero): decollo in due tempi
   (accovacciata e slancio), preparazione all'atterraggio, atterraggio in tre punti con sguardo in alto e risalita,
   scatto del boost, carica dell'uniraggio, lancio dei missili, gesti d'attesa, risveglio nel menu;
