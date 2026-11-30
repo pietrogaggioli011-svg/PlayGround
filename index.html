@@ -3,41 +3,315 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <title>Armatura d'Acciaio</title>
+  <title>Iron Protocol</title>
+  <meta name="description" content="IRON PROTOCOL — action game 3D di volo e combattimento in armatura tecnologica.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap">
   <link rel="stylesheet" href="styles.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three/three.module.min.js",
+      "three/addons/": "./vendor/three/addons/"
+    }
+  }
+  </script>
 </head>
 <body>
-  <div id="wrap">
-    <canvas id="game" width="960" height="540"></canvas>
+  <canvas id="view"></canvas>
 
-    <div id="menu" class="overlay">
-      <h1>ARMATURA<br><span>D'ACCIAIO</span></h1>
-      <p class="tag">Indossa l'armatura rossa e oro e difendi la città dai droni ribelli.</p>
-      <button id="startBtn">▶ DECOLLA</button>
-      <div class="help">
-        <div><b>Muoversi</b> WASD / Frecce · trascina col dito</div>
-        <div><b>Repulsori</b> Spazio / J / click · tocco (auto)</div>
-        <div><b>Uniraggio</b> K / Shift · tasto ⚡ (serve energia piena)</div>
-        <div><b>Pausa</b> P / Esc</div>
+  <!-- ============ HUD ============ -->
+  <div id="hud" class="hidden">
+    <svg id="hud-frame" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M40 140 Q40 40 160 40 L420 40" />
+      <path d="M1560 140 Q1560 40 1440 40 L1180 40" />
+      <path d="M40 760 Q40 860 160 860 L380 860" />
+      <path d="M1560 760 Q1560 860 1440 860 L1220 860" />
+      <path class="thin" d="M70 300 L70 600" />
+      <path class="thin" d="M1530 300 L1530 600" />
+    </svg>
+    <div id="hud-scan"></div>
+
+    <div id="compass"><canvas id="compass-canvas" width="640" height="44"></canvas></div>
+
+    <div id="objective">
+      <div class="obj-title" id="obj-title"></div>
+      <div class="obj-text" id="obj-text"></div>
+      <div class="obj-bar"><div id="obj-progress"></div></div>
+    </div>
+
+    <div id="speed-panel" class="tape-panel left">
+      <div class="label">VELOCITÀ</div>
+      <div class="big" id="speed-val">0</div>
+      <div class="unit">km/h</div>
+      <div class="sub" id="mach-val">MACH 0.00</div>
+      <div class="sub" id="mode-val">STAZIONARIO</div>
+    </div>
+    <div id="alt-panel" class="tape-panel right">
+      <div class="label">ALTITUDINE</div>
+      <div class="big" id="alt-val">0</div>
+      <div class="unit">m</div>
+      <div class="sub" id="vs-val">V/S +0.0 m/s</div>
+    </div>
+
+    <div id="gauges">
+      <canvas id="gauge-canvas" width="300" height="170"></canvas>
+      <div id="suit">
+        <svg viewBox="0 0 60 120" aria-hidden="true">
+          <circle id="suit-head" cx="30" cy="12" r="9" />
+          <rect id="suit-torso" x="18" y="23" width="24" height="36" rx="5" />
+          <rect id="suit-arml" x="7" y="24" width="9" height="38" rx="4" />
+          <rect id="suit-armr" x="44" y="24" width="9" height="38" rx="4" />
+          <rect id="suit-legl" x="18" y="61" width="11" height="52" rx="4" />
+          <rect id="suit-legr" x="31" y="61" width="11" height="52" rx="4" />
+          <circle cx="30" cy="34" r="3.2" class="reactor" />
+        </svg>
+        <div class="suit-label">INTEGRITÀ<br><b id="hp-val">100%</b></div>
       </div>
-      <p class="best">Record: <span id="bestMenu">0</span></p>
     </div>
 
-    <div id="over" class="overlay hidden">
-      <h2>ARMATURA DISTRUTTA</h2>
-      <p>Punteggio: <b id="finalScore">0</b></p>
-      <p>Ondata raggiunta: <b id="finalWave">1</b></p>
-      <p class="best">Record: <span id="bestOver">0</span></p>
-      <button id="retryBtn">↻ RIPROVA</button>
+    <div id="systems">
+      <div class="sys" id="sys-rep"><span class="dot"></span>REPULSORI <b>OK</b></div>
+      <div class="sys" id="sys-thr"><span class="dot"></span>PROPULSORI <b>OK</b></div>
+      <div class="sys" id="sys-mis"><span class="dot"></span>MISSILI <b>6/6</b></div>
+      <div class="sys" id="sys-beam"><span class="dot"></span>UNIRAGGIO <b>PRONTO</b></div>
+      <div class="sys" id="sys-cr"><span class="dot"></span>CREDITI <b>0</b></div>
     </div>
 
-    <div id="pause" class="overlay hidden">
-      <h2>IN PAUSA</h2>
-      <button id="resumeBtn">▶ RIPRENDI</button>
-    </div>
+    <div id="radar"><canvas id="radar-canvas" width="360" height="360"></canvas><div class="radar-label">RADAR · 900 m</div></div>
 
-    <button id="beamBtn" class="touch" aria-label="Uniraggio">⚡</button>
+    <div id="reticle">
+      <svg viewBox="-60 -60 120 120" aria-hidden="true">
+        <circle r="20" class="ring" />
+        <path d="M-34 0 L-24 0 M24 0 L34 0 M0 -34 L0 -24 M0 24 L0 34" />
+        <circle r="1.8" class="center" />
+        <circle r="28" id="lock-ring" class="lock" />
+        <g id="hitmarker"><path d="M-12 -12 L-6 -6 M12 -12 L6 -6 M-12 12 L-6 6 M12 12 L6 6" /></g>
+      </svg>
+    </div>
+    <div id="damage-dir"></div>
+    <div id="markers"></div>
+    <div id="warnings"></div>
+    <div id="subtitles"></div>
+    <div id="toasts"></div>
+    <div id="fps"></div>
   </div>
-  <script src="game.js"></script>
+
+  <!-- ============ MENU ============ -->
+  <div id="ui">
+    <section class="screen" id="scr-boot">
+      <div class="boot-box">
+        <div class="logo-sm">IRON PROTOCOL</div>
+        <div class="boot-line" id="boot-text">Inizializzazione sistemi…</div>
+        <div class="boot-bar"><div id="boot-progress"></div></div>
+      </div>
+    </section>
+
+    <section class="screen hidden" id="scr-main">
+      <div class="menu-left">
+        <div class="title-block">
+          <div class="pre">SISTEMA DI COMBATTIMENTO AVANZATO</div>
+          <h1>IRON<span>PROTOCOL</span></h1>
+          <div class="ver">Mk-VII · Reattore ARC online</div>
+        </div>
+        <nav class="main-nav">
+          <button data-nav data-action="play"><span class="k">01</span>PLAY<small>Campagna · missioni</small></button>
+          <button data-nav data-action="freeroam"><span class="k">02</span>FREE ROAM<small>Esplorazione libera della città</small></button>
+          <button data-nav data-action="custom"><span class="k">03</span>ARMOR CUSTOMIZATION<small>Colori e potenziamenti</small></button>
+          <button data-nav data-action="settings"><span class="k">04</span>SETTINGS<small>Grafica, controlli, audio</small></button>
+        </nav>
+        <div class="credits-line">Crediti: <b class="credits-val">0</b></div>
+      </div>
+      <div class="menu-hint">Mouse / tastiera / controller · Invio per selezionare</div>
+    </section>
+
+    <section class="screen hidden" id="scr-missions">
+      <div class="panel wide">
+        <h2>MISSIONI</h2>
+        <div id="mission-list" class="mission-list"></div>
+        <div class="row-buttons"><button data-nav data-back>← INDIETRO</button></div>
+      </div>
+    </section>
+
+    <section class="screen hidden" id="scr-free">
+      <div class="panel">
+        <h2>FREE ROAM</h2>
+        <p class="muted">Vola liberamente su Nova Meridian. Puoi cambiare orario e meteo anche dal menu di pausa.</p>
+        <label class="field">Orario
+          <select id="fr-time" data-nav>
+            <option value="6.9">Alba</option>
+            <option value="13">Giorno</option>
+            <option value="19" selected>Tramonto</option>
+            <option value="22.5">Notte</option>
+          </select>
+        </label>
+        <label class="field">Meteo
+          <select id="fr-weather" data-nav>
+            <option value="clear" selected>Sereno</option>
+            <option value="cloudy">Nuvoloso</option>
+            <option value="storm">Temporale</option>
+          </select>
+        </label>
+        <label class="field">Pattuglie nemiche
+          <select id="fr-enemies" data-nav>
+            <option value="on" selected>Attive (guadagni crediti)</option>
+            <option value="off">Disattivate</option>
+          </select>
+        </label>
+        <label class="field">Ciclo giorno/notte
+          <select id="fr-cycle" data-nav>
+            <option value="on">Attivo</option>
+            <option value="off" selected>Fermo</option>
+          </select>
+        </label>
+        <div class="row-buttons">
+          <button data-nav data-back>← INDIETRO</button>
+          <button data-nav class="primary" id="fr-start">DECOLLA</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen hidden" id="scr-custom">
+      <div class="panel side">
+        <h2>ARMOR CUSTOMIZATION</h2>
+        <div class="tabs">
+          <button data-nav class="tab active" data-tab="colors">Colori</button>
+          <button data-nav class="tab" data-tab="upgrades">Potenziamenti</button>
+          <button data-nav class="tab" data-tab="diag">Diagnostica</button>
+        </div>
+        <div class="tab-body" id="tab-colors"><div id="scheme-list" class="scheme-list"></div></div>
+        <div class="tab-body hidden" id="tab-upgrades"><div id="upgrade-list"></div></div>
+        <div class="tab-body hidden" id="tab-diag">
+          <p class="muted">Trascina sull'armatura per ruotarla, rotella per lo zoom.</p>
+          <div class="diag-buttons">
+            <button data-nav id="diag-face">Apri / chiudi maschera</button>
+            <button data-nav id="diag-thr">Test propulsori</button>
+            <button data-nav id="diag-pose">Cambia posa</button>
+            <button data-nav id="diag-pods">Test lanciamissili</button>
+          </div>
+          <div id="stats-box" class="stats-box"></div>
+        </div>
+        <div class="credits-line">Crediti: <b class="credits-val">0</b></div>
+        <div class="row-buttons"><button data-nav data-back>← INDIETRO</button></div>
+      </div>
+    </section>
+
+    <section class="screen hidden" id="scr-settings">
+      <div class="panel wide settings">
+        <h2>SETTINGS</h2>
+        <div class="settings-grid">
+          <div>
+            <h3>Grafica</h3>
+            <label class="field">Qualità
+              <select data-nav data-set="quality">
+                <option value="low">Bassa</option><option value="medium">Media</option>
+                <option value="high">Alta</option><option value="ultra">Ultra</option>
+              </select></label>
+            <label class="field">Risoluzione
+              <select data-nav data-set="resolution">
+                <option value="auto">Nativa (schermo)</option>
+                <option value="1080">Full HD 1080p</option>
+                <option value="1440">QHD 1440p</option>
+                <option value="2160">4K 2160p</option>
+              </select></label>
+            <label class="field">Scala di rendering <output data-out="renderScale"></output>
+              <input type="range" data-nav data-set="renderScale" min="0.5" max="1.5" step="0.05"></label>
+            <div class="muted small" id="res-info"></div>
+            <label class="field">Campo visivo <output data-out="fov"></output>
+              <input type="range" data-nav data-set="fov" min="60" max="95" step="1"></label>
+            <label class="check"><input type="checkbox" data-nav data-set="showFps"> Mostra FPS</label>
+          </div>
+          <div>
+            <h3>Controlli</h3>
+            <label class="field">Sensibilità mouse <output data-out="sensitivity"></output>
+              <input type="range" data-nav data-set="sensitivity" min="0.2" max="3" step="0.05"></label>
+            <label class="check"><input type="checkbox" data-nav data-set="invertY"> Inverti asse Y</label>
+            <label class="check"><input type="checkbox" data-nav data-set="vibration"> Vibrazione controller</label>
+            <h3>Audio</h3>
+            <label class="field">Volume generale <output data-out="master"></output>
+              <input type="range" data-nav data-set="master" min="0" max="1" step="0.05"></label>
+            <label class="field">Effetti <output data-out="sfx"></output>
+              <input type="range" data-nav data-set="sfx" min="0" max="1" step="0.05"></label>
+            <label class="field">Musica <output data-out="music"></output>
+              <input type="range" data-nav data-set="music" min="0" max="1" step="0.05"></label>
+            <h3>Accessibilità</h3>
+            <label class="field">Intensità tremolio camera <output data-out="shake"></output>
+              <input type="range" data-nav data-set="shake" min="0" max="1" step="0.05"></label>
+            <label class="check"><input type="checkbox" data-nav data-set="reduceFlash"> Riduci lampi e flash</label>
+          </div>
+          <div>
+            <h3>Comandi</h3>
+            <table class="controls">
+              <tr><td>Mouse</td><td>Orientamento / mira</td></tr>
+              <tr><td>W / S</td><td>Avanti / indietro</td></tr>
+              <tr><td>A / D</td><td>Laterale</td></tr>
+              <tr><td>Spazio</td><td>Decollo / sali</td></tr>
+              <tr><td>Ctrl / C</td><td>Scendi</td></tr>
+              <tr><td>Shift</td><td>Boost propulsori</td></tr>
+              <tr><td>X</td><td>Frenata aerea</td></tr>
+              <tr><td>Click sinistro</td><td>Repulsori</td></tr>
+              <tr><td>Click destro (tieni)</td><td>Aggancio missili</td></tr>
+              <tr><td>F</td><td>Uniraggio</td></tr>
+              <tr><td>V</td><td>Distanza camera</td></tr>
+              <tr><td>Esc / P</td><td>Pausa</td></tr>
+            </table>
+            <h3>Controller</h3>
+            <table class="controls">
+              <tr><td>Stick sx / dx</td><td>Movimento / mira</td></tr>
+              <tr><td>A / B</td><td>Sali / scendi</td></tr>
+              <tr><td>LB o L3</td><td>Boost</td></tr>
+              <tr><td>RB</td><td>Frenata</td></tr>
+              <tr><td>RT / LT</td><td>Repulsori / missili</td></tr>
+              <tr><td>Y</td><td>Uniraggio</td></tr>
+              <tr><td>Start</td><td>Pausa</td></tr>
+            </table>
+          </div>
+        </div>
+        <div class="row-buttons"><button data-nav data-back>← INDIETRO</button></div>
+      </div>
+    </section>
+
+    <section class="screen hidden" id="scr-pause">
+      <div class="panel">
+        <h2>PAUSA</h2>
+        <div id="pause-free" class="hidden">
+          <label class="field">Orario
+            <select id="pz-time" data-nav>
+              <option value="6.9">Alba</option><option value="13">Giorno</option>
+              <option value="19">Tramonto</option><option value="22.5">Notte</option>
+            </select></label>
+          <label class="field">Meteo
+            <select id="pz-weather" data-nav>
+              <option value="clear">Sereno</option><option value="cloudy">Nuvoloso</option><option value="storm">Temporale</option>
+            </select></label>
+        </div>
+        <div class="col-buttons">
+          <button data-nav class="primary" id="pz-resume">RIPRENDI</button>
+          <button data-nav id="pz-restart">RICOMINCIA</button>
+          <button data-nav id="pz-settings">IMPOSTAZIONI</button>
+          <button data-nav id="pz-quit">ESCI AL MENU</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen hidden" id="scr-result">
+      <div class="panel">
+        <h2 id="res-title">MISSIONE COMPLETATA</h2>
+        <div id="res-body" class="res-body"></div>
+        <div class="row-buttons">
+          <button data-nav id="res-menu">MENU</button>
+          <button data-nav id="res-retry">RIPROVA</button>
+          <button data-nav class="primary" id="res-next">CONTINUA</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="click-to-play" class="hidden">Clicca per riprendere il controllo dell'armatura</div>
+  </div>
+
+  <div id="fader"></div>
+  <div id="letterbox"><div></div><div></div></div>
+
+  <script type="module" src="src/main.js"></script>
 </body>
 </html>

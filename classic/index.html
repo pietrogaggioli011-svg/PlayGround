@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Armatura d'Acciaio</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="wrap">
+    <canvas id="game" width="960" height="540"></canvas>
+
+    <div id="menu" class="overlay">
+      <h1>ARMATURA<br><span>D'ACCIAIO</span></h1>
+      <p class="tag">Indossa l'armatura rossa e oro e difendi la città dai droni ribelli.</p>
+      <button id="startBtn">▶ DECOLLA</button>
+      <div class="help">
+        <div><b>Muoversi</b> WASD / Frecce · trascina col dito</div>
+        <div><b>Repulsori</b> Spazio / J / click · tocco (auto)</div>
+        <div><b>Uniraggio</b> K / Shift · tasto ⚡ (serve energia piena)</div>
+        <div><b>Pausa</b> P / Esc</div>
+      </div>
+      <p class="best">Record: <span id="bestMenu">0</span></p>
+    </div>
+
+    <div id="over" class="overlay hidden">
+      <h2>ARMATURA DISTRUTTA</h2>
+      <p>Punteggio: <b id="finalScore">0</b></p>
+      <p>Ondata raggiunta: <b id="finalWave">1</b></p>
+      <p class="best">Record: <span id="bestOver">0</span></p>
+      <button id="retryBtn">↻ RIPROVA</button>
+    </div>
+
+    <div id="pause" class="overlay hidden">
+      <h2>IN PAUSA</h2>
+      <button id="resumeBtn">▶ RIPRENDI</button>
+    </div>
+
+    <button id="beamBtn" class="touch" aria-label="Uniraggio">⚡</button>
+  </div>
+  <script src="game.js"></script>
+</body>
+</html>

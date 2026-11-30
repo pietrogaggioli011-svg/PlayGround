@@ -1,14 +1,65 @@
 # PlayGround
 
-## 🦾 Armatura d'Acciaio
+## 🦾 IRON PROTOCOL
 
-Sparatutto a scorrimento: pilota un eroe in armatura rossa e oro, abbatti droni, missili e il Mech corazzato.
-Apri `index.html` nel browser per giocare.
+Action game 3D di volo e combattimento in armatura tecnologica, ambientato nella città procedurale di **Nova Meridian**.
+Funziona nel browser (WebGL2) senza installazioni né build: tutto il motore è in `src/`, Three.js è incluso in `vendor/`.
 
-- **Muoversi:** WASD / frecce (su mobile: trascina il dito)
-- **Repulsori:** Spazio / J / click (su mobile: automatico)
-- **Uniraggio:** K / Shift / tasto ⚡ (serve il reattore carico)
-- **Pausa:** P / Esc
+### Avvio
+
+Serve un server HTTP statico (i moduli ES non si caricano da `file://`):
+
+```bash
+python3 -m http.server 8000
+```
+
+Poi apri `http://localhost:8000` in Chrome, Edge o Firefox.
+
+### Comandi
+
+| Tastiera / mouse | Controller | Azione |
+|---|---|---|
+| Mouse | Stick destro | Orientamento e mira |
+| W / S | Stick sinistro | Avanti / indietro (S ad alta velocità frena) |
+| A / D | Stick sinistro | Laterale |
+| Spazio | A | Decollo verticale / sali |
+| Ctrl / C | B | Scendi |
+| Shift | LB / L3 | Boost (scalda i propulsori) |
+| X | RB | Frenata aerea |
+| Click sinistro | RT | Repulsori |
+| Click destro (tieni e rilascia) | LT | Aggancio multiplo e lancio micro-missili |
+| F | Y | Uniraggio |
+| V | R3 | Distanza camera |
+| Esc / P | Start | Pausa |
+
+### Contenuti
+
+- **PLAY**: 5 missioni (tutorial di volo con anelli olografici, difesa del relè a ondate, inseguimento aereo, soccorso sui tetti in fiamme, boss TITAN in tre fasi).
+- **FREE ROAM**: esplorazione libera con orario (alba, giorno, tramonto, notte), meteo (sereno, nuvoloso, temporale con pioggia e fulmini), ciclo giorno/notte e pattuglie nemiche che danno crediti.
+- **ARMOR CUSTOMIZATION**: 6 schemi colore, 6 potenziamenti acquistabili con i crediti, diagnostica (maschera, propulsori, pose, lanciamissili).
+- **SETTINGS**: qualità, risoluzione (nativa / 1080p / 1440p / 4K) e scala di rendering, FOV, sensibilità, inverti Y, vibrazione, volumi, intensità del tremolio camera, riduzione dei flash.
+
+### Struttura
+
+```
+src/core      renderer (HDR, bloom, post-process), input, audio sintetizzato, impostazioni, salvataggi
+src/world     cielo fisico, nuvole, meteo, città procedurale, materiali delle facciate
+src/armor     armatura procedurale con rig, pose, propulsori
+src/player    fisica di volo, camera in terza persona
+src/combat    proiettili, missili, armi, nemici e IA
+src/fx        particelle ed effetti (esplosioni, detriti, scie, onde d'urto)
+src/game      orchestrazione del gioco e missioni
+src/ui        HUD, menu, laboratorio 3D
+```
+
+### Sostituire i modelli procedurali
+
+Metti un file `.glb` in `assets/models/` e indica il percorso in `assets/manifest.json` (es. `"armor": "assets/models/armor.glb"`).
+L'armatura importata viene montata sul rig esistente: propulsori, luci, HUD e fisica restano attivi.
+
+### Versione classica
+
+Il primo gioco 2D, *Armatura d'Acciaio*, è in `classic/`.
 
 <!-- omgithub:readme:start -->
 ## 🚀 Build, play, and remix with OMGithub
