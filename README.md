@@ -5,9 +5,19 @@
 Action game 3D di volo e combattimento in armatura tecnologica, ambientato nella città procedurale di **Nova Meridian**.
 Funziona nel browser (WebGL2) senza installazioni né build: tutto il motore è in `src/`, Three.js è incluso in `vendor/`.
 
-### Avvio
+### Avvio rapido (file unico)
 
-Serve un server HTTP statico (i moduli ES non si caricano da `file://`):
+Apri `dist/iron-protocol.html` con un doppio clic: contiene tutto il gioco in un solo file e non serve nessun server.
+Per rigenerarlo dopo aver modificato il codice:
+
+```bash
+npm install --no-save esbuild
+node tools/build-standalone.mjs
+```
+
+### Avvio per lo sviluppo
+
+Con i sorgenti in `src/` serve un server HTTP statico (i moduli ES non si caricano da `file://`):
 
 ```bash
 python3 -m http.server 8000
@@ -37,6 +47,7 @@ Poi apri `http://localhost:8000` in Chrome, Edge o Firefox.
 - **PLAY**: 5 missioni (tutorial di volo con anelli olografici, difesa del relè a ondate, inseguimento aereo, soccorso sui tetti in fiamme, boss TITAN in tre fasi).
 - **FREE ROAM**: esplorazione libera con orario (alba, giorno, tramonto, notte), meteo (sereno, nuvoloso, temporale con pioggia e fulmini), ciclo giorno/notte e pattuglie nemiche che danno crediti.
 - **ARMOR CUSTOMIZATION**: 6 schemi colore, 6 potenziamenti acquistabili con i crediti, diagnostica (maschera, propulsori, pose, lanciamissili).
+- **A.U.R.A.**: l'assistente di bordo parla in italiano con la sintesi vocale del browser (sottotitoli sincronizzati, saluto nel menu, avvisi in combattimento). Nelle impostazioni puoi attivarla o disattivarla, scegliere la voce e regolarne il volume. Chrome ed Edge includono voci italiane; su altri browser serve una voce italiana installata nel sistema.
 - **SETTINGS**: qualità, risoluzione (nativa / 1080p / 1440p / 4K) e scala di rendering, FOV, sensibilità, inverti Y, vibrazione, volumi, intensità del tremolio camera, riduzione dei flash.
 
 ### Struttura

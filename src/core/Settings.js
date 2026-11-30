@@ -15,6 +15,9 @@ export const DEFAULTS = {
   music: 0.45,
   shake: 1,
   reduceFlash: false,
+  voice: true,
+  voiceVol: 0.9,
+  voiceName: '',
 };
 
 export const QUALITY = {

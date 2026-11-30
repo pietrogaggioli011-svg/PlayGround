@@ -4,6 +4,7 @@ import { bus } from '../core/Events.js';
 import { settings } from '../core/Settings.js';
 import { save } from '../core/Save.js';
 import { clamp, lerp } from '../core/MathUtil.js';
+import { voice } from '../core/Voice.js';
 
 const $ = (id) => document.getElementById(id);
 const _v = new THREE.Vector3();
@@ -63,6 +64,7 @@ export class HUD {
   clearAll() {
     for (const k of [...this.warnings.keys()]) this.warn(k, '', false);
     this.subQueue = []; this.subTimer = 0;
+    voice.stop();
     $('subtitles').style.opacity = 0;
     this.objectiveMarkers = [];
     $('toasts').innerHTML = '';
@@ -162,7 +164,10 @@ export class HUD {
         const s = this.subQueue.shift();
         sub.innerHTML = `<b>A.U.R.A.</b> · ${s.text}`;
         sub.style.opacity = 1;
-        this.subTimer = s.dur;
+        // Con la voce attiva il sottotitolo resta finché A.U.R.A. non ha finito di parlare.
+        const id = (this.subId = (this.subId || 0) + 1);
+        const spoken = voice.speak(s.text, { onend: () => { if (this.subId === id) this.subTimer = Math.min(this.subTimer, 0.6); } });
+        this.subTimer = spoken ? Math.max(s.dur, 30) : s.dur;
       } else sub.style.opacity = 0;
     }
   }

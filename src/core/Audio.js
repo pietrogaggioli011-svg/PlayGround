@@ -290,6 +290,11 @@ class AudioSystem {
       case 'powerup':
         [523, 659, 784, 1046].forEach((f, i) => this._tone({ freq: f, dur: 0.35, type: 'triangle', vol: 0.06, delay: i * 0.08, reverb: true }));
         break;
+      case 'comm':
+        this._tone({ freq: 1760, dur: 0.05, type: 'sine', vol: 0.05 });
+        this._tone({ freq: 2350, dur: 0.07, type: 'sine', vol: 0.04, delay: 0.06 });
+        this._noise({ dur: 0.12, vol: 0.03, type: 'bandpass', freq: 3000, delay: 0.02 });
+        break;
       case 'ui':
         this._tone({ freq: 1250, dur: 0.05, type: 'triangle', vol: 0.05 });
         break;

@@ -10,6 +10,7 @@ import { LabScene } from './ui/LabScene.js';
 import { Menu } from './ui/Menu.js';
 import { MISSIONS } from './game/Missions.js';
 import { AssetRegistry } from './assets/AssetRegistry.js';
+import { voice } from './core/Voice.js';
 
 const $ = (id) => document.getElementById(id);
 const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -52,7 +53,17 @@ class App {
       if (!locked && this.mode === 'game' && !this.paused && this.game.state === 'playing') this.pause();
     };
     $('click-to-play').addEventListener('click', () => this.input.requestLock());
-    const unlockAudio = () => { audio.init(); audio.setMusicMood(this.mode !== 'game'); };
+    const unlockAudio = () => {
+      audio.init();
+      audio.setMusicMood(this.mode !== 'game');
+      // Saluto di A.U.R.A. alla prima interazione (i browser richiedono un gesto dell'utente per parlare).
+      if (!this.greeted && this.mode === 'menu') {
+        this.greeted = true;
+        const h = new Date().getHours();
+        const saluto = h < 13 ? 'Buongiorno' : h < 18 ? 'Buon pomeriggio' : 'Buonasera';
+        setTimeout(() => voice.speak(`${saluto}. Aura online. L'armatura Mark sette è pronta al decollo.`), 300);
+      }
+    };
     addEventListener('pointerdown', unlockAudio);
     addEventListener('keydown', unlockAudio);
     settings.onChange((k) => { if (k === 'fov' && this.game) this.game.rig.fov = settings.get('fov'); });
@@ -102,6 +113,7 @@ class App {
     this.input.wantLock = true;
     this.input.requestLock();
     this.lab.setView('main');
+    voice.speak('Armatura sigillata. Propulsori al massimo.', { interrupt: true });
     this.lab.suitUp(() => {
       this.fade(true, true);
       setTimeout(() => this._enterGame(opts), 650);
@@ -128,11 +140,13 @@ class App {
     $('pz-restart').classList.toggle('hidden', this.game.mode !== 'mission');
     this.menu.show('pause', true);
     audio.silenceLoops();
+    voice.pause();
   }
   resume() {
     if (!this.paused) return;
     this.paused = false;
     this.menu.hideAll();
+    voice.resume();
     this.input.wantLock = true;
     this.input.requestLock();
   }
@@ -151,6 +165,7 @@ class App {
   }
   quitToMenu() {
     this.fade(true);
+    voice.stop();
     setTimeout(() => { this.game.stop(); this.toMenu(); }, 450);
   }
   _missionEnd(win, r) {

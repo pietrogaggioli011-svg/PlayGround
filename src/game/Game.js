@@ -254,6 +254,15 @@ export class Game {
     let threat = 0;
     for (const e of this.enemies.list) if (e.alive && e.state === 'attack') threat++;
     audio.setMusicIntensity(clamp(threat / 4, 0, 1) * 0.9 + (this.enemies.list.some((e) => e.type === 'titan' && e.alive) ? 0.4 : 0));
+    // Avvisi vocali di A.U.R.A. (con soglie di isteresi e intervalli minimi).
+    const hpF = p.hp / p.maxHp;
+    if (p.alive && hpF < 0.25 && !this._lowHpSaid) { this._lowHpSaid = true; this.hud.say('Integrità dell\'armatura critica. Allontanati e lascia lavorare l\'autoriparazione.', 4); }
+    if (hpF > 0.5) this._lowHpSaid = false;
+    const now = performance.now();
+    if (now - (this._missileSaid || 0) > 15000 && this.projectiles.missiles.some((m) => m.alive && m.enemy && m.pos.distanceTo(p.pos) < 200)) {
+      this._missileSaid = now;
+      this.hud.say('Missile in arrivo! Abbattilo con i repulsori o schivalo con il boost.', 3);
+    }
     this.hud.update(realDt);
   }
 }

@@ -5,6 +5,7 @@ import { save, UPGRADES, MAX_LEVEL, upgradeCost } from '../core/Save.js';
 import { audio } from '../core/Audio.js';
 import { SCHEMES } from '../armor/ArmorModel.js';
 import { MISSIONS } from '../game/Missions.js';
+import { voice } from '../core/Voice.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -17,6 +18,8 @@ export class Menu {
     this._bind();
     this._bindSettings();
     save.onChange(() => this.refreshCredits());
+    voice.onVoices(() => { if (this.current === 'settings') this._fillVoices(); });
+    $('voice-test').addEventListener('click', () => voice.speak('Buonasera. Sono Aura, l\'intelligenza artificiale della tua armatura. Tutti i sistemi sono operativi.', { interrupt: true }));
     this.refreshCredits();
   }
 
@@ -223,7 +226,21 @@ export class Menu {
       });
     }
   }
+  _fillVoices() {
+    const sel = $('voice-select');
+    const cur = settings.get('voiceName');
+    const it = voice.italian();
+    const list = it.length ? it : voice.voices;
+    sel.innerHTML = '<option value="">Automatica (italiano)</option>' + list.map((v) => `<option value="${v.name.replace(/"/g, '&quot;')}">${v.name} · ${v.lang}</option>`).join('');
+    sel.value = list.some((v) => v.name === cur) ? cur : '';
+    const auto = voice.pick();
+    $('voice-info').textContent = !voice.supported ? 'Sintesi vocale non supportata da questo browser: restano i sottotitoli.'
+      : !it.length ? 'Nessuna voce italiana trovata: installa la lingua italiana nella sintesi vocale del sistema (Chrome ed Edge ne includono una online).'
+      : `Voce automatica: ${auto ? auto.name : '—'}`;
+  }
+
   _syncSettings() {
+    this._fillVoices();
     for (const el of document.querySelectorAll('[data-set]')) {
       const v = settings.get(el.dataset.set);
       if (el.type === 'checkbox') el.checked = !!v; else el.value = v;
@@ -233,7 +250,7 @@ export class Menu {
   _syncOutputs() {
     for (const o of document.querySelectorAll('[data-out]')) {
       const k = o.dataset.out, v = settings.get(k);
-      o.textContent = k === 'fov' ? `${v}°` : ['renderScale', 'sensitivity'].includes(k) ? `${Number(v).toFixed(2)}×` : `${Math.round(v * 100)}%`;
+      o.textContent = k === 'voiceVol' ? `${Math.round(v * 100)}%` : k === 'fov' ? `${v}°` : ['renderScale', 'sensitivity'].includes(k) ? `${Number(v).toFixed(2)}×` : `${Math.round(v * 100)}%`;
     }
     const [w, h] = this.app.renderSys.internalResolution();
     $('res-info').textContent = `Risoluzione interna: ${w} × ${h}`;

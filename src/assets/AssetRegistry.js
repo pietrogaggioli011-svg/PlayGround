@@ -7,6 +7,8 @@ export class AssetRegistry {
   constructor() { this.manifest = {}; this.models = {}; }
 
   async load() {
+    // Aperto come file locale (doppio clic): nessun asset esterno da caricare.
+    if (location.protocol === 'file:') return;
     try {
       const res = await fetch('assets/manifest.json', { cache: 'no-cache' });
       if (res.ok) this.manifest = await res.json();
