@@ -15,7 +15,7 @@ import { audio } from '../core/Audio.js';
 import { bus } from '../core/Events.js';
 import { save } from '../core/Save.js';
 import { settings } from '../core/Settings.js';
-import { clamp, rand, damp } from '../core/MathUtil.js';
+import { clamp, rand, damp, lerp } from '../core/MathUtil.js';
 
 export class Game {
   constructor(renderSys, input) {
@@ -57,6 +57,8 @@ export class Game {
       audio.play('hurt');
     });
     bus.on('playerDown', () => this._onPlayerDown());
+    // Atterraggio eroico da grande altezza: breve rallentatore.
+    bus.on('landed', ({ hard, impact }) => { if (hard && impact > 24 && this.state === 'playing') this.slowMo(0.4, 0.55); });
     bus.on('explosion', ({ pos, scale }) => {
       const d = pos.distanceTo(this.player.pos);
       this.rig.addTrauma(clamp(scale * 0.5 * (1 - d / (120 * scale)), 0, 0.8));
@@ -87,6 +89,8 @@ export class Game {
     this.hud.show(true);
     this.state = 'playing';
     this.timeScale = 1;
+    this.hitScale = 1;
+    this.slow = null;
     this.damagePulse = 0;
     this.respawnTimer = 0;
     const pad = this.city.towerPad;
@@ -162,7 +166,7 @@ export class Game {
     if (this.mission) this.mission.earned += cr;
     else if (this.mode === 'free') save.addCredits(cr);
     this.hud.toast(`${e.name} ABBATTUTO · +${cr} CR`);
-    if (e.type === 'titan') this.hitStop(0.15, 0.05);
+    if (e.type === 'titan') { this.hitStop(0.12, 0.05); this.slowMo(0.3, 1.8); }
     else if (e.type !== 'drone') this.hitStop(0.08, 0.1);
     this.input.vibrate(0.5, 0.6, 200);
   }
@@ -170,8 +174,20 @@ export class Game {
   /** Hit-stop: rallenta il tempo per un istante; solo la chiamata più recente ripristina. */
   hitStop(duration, scale) {
     const id = ++this._hitStopId;
-    this.timeScale = scale;
-    setTimeout(() => { if (id === this._hitStopId) this.timeScale = 1; }, duration * 1000);
+    this.hitScale = scale;
+    setTimeout(() => { if (id === this._hitStopId) this.hitScale = 1; }, duration * 1000);
+  }
+  /** Rallentatore cinematografico: entra subito, esce con una rampa morbida (tempo reale). */
+  slowMo(scale, duration) { this.slow = { scale, t: duration, total: duration }; }
+  _updateTimeScale(realDt) {
+    let s = 1;
+    if (this.slow) {
+      this.slow.t -= realDt;
+      const out = 0.35;
+      s = this.slow.t > out ? this.slow.scale : lerp(1, this.slow.scale, Math.max(0, this.slow.t) / out);
+      if (this.slow.t <= 0) this.slow = null;
+    }
+    this.timeScale = Math.min(s, this.hitScale ?? 1);
   }
 
   _onPlayerDown() {
@@ -208,6 +224,7 @@ export class Game {
   // ---------- aggiornamento ----------
   update(realDt) {
     if (this.state !== 'playing') return;
+    this._updateTimeScale(realDt);
     const dt = realDt * this.timeScale;
     const a = this.input.actions;
     const locked = this.cinematicLock;
@@ -232,6 +249,7 @@ export class Game {
 
     const p = this.player;
     this.rig.rumble = damp(this.rig.rumble, p.boosting ? 0.35 : 0, 4, realDt);
+    this.rig.playerRoll = p.bodyRoll;
     this.rig.update(realDt, p.renderPos, p.speed, p.boosting ? 1 : 0);
     this.env.update(dt, this.camera.position);
     cityUniforms.uWet.value = this.env.w.rain;

@@ -290,6 +290,17 @@ class AudioSystem {
       case 'powerup':
         [523, 659, 784, 1046].forEach((f, i) => this._tone({ freq: f, dur: 0.35, type: 'triangle', vol: 0.06, delay: i * 0.08, reverb: true }));
         break;
+      case 'boostStart':
+        this._noise({ dur: 0.9, vol: 0.35, type: 'bandpass', freq: 500, end: 3500, reverb: true });
+        this._tone({ freq: 90, end: 220, dur: 0.6, type: 'sawtooth', vol: 0.12, filter: { type: 'lowpass', freq: 600 } });
+        break;
+      case 'whoosh':
+        this._noise({ dur: 0.5, vol: 0.3, type: 'bandpass', freq: 1800, end: 500 });
+        break;
+      case 'spool':
+        this._tone({ freq: 120, end: 900, dur: 0.35, type: 'sawtooth', vol: 0.06, filter: { type: 'lowpass', freq: 1500 } });
+        this._noise({ dur: 0.35, vol: 0.12, type: 'bandpass', freq: 400, end: 2000 });
+        break;
       case 'comm':
         this._tone({ freq: 1760, dur: 0.05, type: 'sine', vol: 0.05 });
         this._tone({ freq: 2350, dur: 0.07, type: 'sine', vol: 0.04, delay: 0.06 });

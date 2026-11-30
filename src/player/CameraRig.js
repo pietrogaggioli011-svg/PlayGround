@@ -3,7 +3,8 @@
 // (seni sommati, decadimento in tempo reale) come da skill camera-systems / game-feel.
 import * as THREE from 'three';
 import { settings } from '../core/Settings.js';
-import { clamp, damp, dampFactor, lerp } from '../core/MathUtil.js';
+import { clamp, damp, dampFactor, lerp, Spring } from '../core/MathUtil.js';
+import { bus } from '../core/Events.js';
 
 export class CameraRig {
   constructor(camera, city) {
@@ -23,7 +24,21 @@ export class CameraRig {
     this._v = new THREE.Vector3();
     this._d = new THREE.Vector3();
     this.initialized = false;
+    // Inquadrature cinematografiche guidate dagli eventi (molle: entrano e escono morbide).
+    this.fovKickV = 0;
+    this.cineYaw = new Spring(0); this.cineDrop = new Spring(0); this.cineLookUp = new Spring(0); this.cineDist = new Spring(0);
+    this.cineTarget = { yaw: 0, drop: 0, lookUp: 0, dist: 0, t: 0 };
+    this.bank = new Spring(0);
+    this.playerRoll = 0;
+    bus.on('takeoffPrep', () => this.frame({ drop: -0.75, lookUp: 1.2, dist: -1.2 }, 0.5));
+    bus.on('takeoff', () => this.frame({ drop: -0.4, lookUp: 1.6, dist: 0.8 }, 0.7));
+    bus.on('landed', ({ hard }) => { if (hard) this.frame({ yaw: 0.85 * (Math.random() < 0.5 ? 1 : -1), drop: -0.85, lookUp: 0.3, dist: -1.6 }, 1.45); });
+    bus.on('boostStart', () => this.frame({ dist: 2.2 }, 0.6));
   }
+
+  /** Inquadratura temporanea: offset di yaw/altezza/distanza per `dur` secondi, poi ritorno. */
+  frame(o, dur) { this.cineTarget = { yaw: o.yaw || 0, drop: o.drop || 0, lookUp: o.lookUp || 0, dist: o.dist || 0, t: dur }; }
+  kickFov(v) { this.fovKickV += v; }
 
   get forward() {
     return this._fwd || (this._fwd = new THREE.Vector3());
@@ -51,14 +66,25 @@ export class CameraRig {
     const cam = this.camera;
     if (this.cinematic) { this._updateCinematic(dt); return; }
     const sp = clamp(speed / 170, 0, 1);
+    const ct = this.cineTarget;
+    ct.t -= dt;
+    const on = ct.t > 0;
+    const cy = this.cineYaw.update(on ? ct.yaw : 0, dt, 0.9, 1);
+    const cd = this.cineDrop.update(on ? ct.drop : 0, dt, 1.1, 1);
+    const cu = this.cineLookUp.update(on ? ct.lookUp : 0, dt, 1.1, 1);
+    const cdist = this.cineDist.update(on ? ct.dist : 0, dt, 1.0, 1);
     const baseDist = this.distMode ? 11 : 6.2;
-    const want = baseDist + sp * 4.5 + boost * 1.5;
+    const want = baseDist + sp * 4.5 + boost * 1.5 + cdist;
     this.dist = damp(this.dist, want, 3, dt);
+    const savedYaw = this.yaw;
+    this.yaw += cy;
     const dir = this.aimDir(this._d);
+    this.yaw = savedYaw;
     // Pivot sopra la spalla destra: la mira resta libera al centro.
     const right = this._v.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
-    const pivot = new THREE.Vector3().copy(target).addScaledVector(right, 0.9).add(new THREE.Vector3(0, 1.1, 0));
+    const pivot = new THREE.Vector3().copy(target).addScaledVector(right, 0.9 * (1 - Math.min(1, Math.abs(cy)))).add(new THREE.Vector3(0, 1.1, 0));
     const desired = pivot.clone().addScaledVector(dir, -this.dist);
+    desired.y += cd;
     // Spring arm: avvicina la camera se un edificio è in mezzo.
     const back = desired.clone().sub(pivot);
     const len = back.length();
@@ -69,10 +95,15 @@ export class CameraRig {
     if (!this.initialized || snap) { this.pos.copy(desired); this.initialized = true; }
     else this.pos.lerp(desired, dampFactor(hit ? 30 : 14, dt));
     cam.position.copy(this.pos);
-    this.lookAt.copy(pivot).addScaledVector(dir, 30);
+    this.lookAt.copy(pivot).addScaledVector(dir, 30 * (1 - Math.min(1, Math.abs(cy)) * 0.85));
+    this.lookAt.y += cu * 4;
     cam.lookAt(this.lookAt);
-    // FOV dinamico: sensazione di velocità.
-    this.fov = damp(this.fov, settings.get('fov') + sp * 16 + boost * 6, 4, dt);
+    // Inclinazione dell'orizzonte nelle virate (lieve, per non dare nausea).
+    const bank = this.bank.update(-this.playerRoll * 0.18 * settings.get('shake'), dt, 1.2, 0.9);
+    cam.rotateZ(bank);
+    // FOV dinamico: velocità + "spinte" brevi sugli eventi (decollo, boost, uniraggio).
+    this.fovKickV *= Math.exp(-3.2 * dt);
+    this.fov = damp(this.fov, settings.get('fov') + sp * 16 + boost * 6 + this.fovKickV, 6, dt);
     if (Math.abs(cam.fov - this.fov) > 0.01) { cam.fov = this.fov; cam.updateProjectionMatrix(); }
     this._applyShake(dt, boost);
   }

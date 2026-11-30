@@ -69,11 +69,12 @@ export class Weapons {
     this.locking = false;
     this.beamT = 0;
     this.beamCd = 0;
+    this.beamCharge = 0;
     this.beamGroup.visible = this.beamFlare.visible = this.beamHit.visible = false;
     this.beamLight.intensity = 0;
   }
 
-  get beamReady() { return this.beamCd <= 0 && this.beamT <= 0; }
+  get beamReady() { return this.beamCd <= 0 && this.beamT <= 0 && !(this.beamCharge > 0); }
   get beamActive() { return this.beamT > 0; }
 
   /** Calcola il punto mirato: bersaglio sotto il mirino (con piccola assistenza) o edificio. */
@@ -126,6 +127,7 @@ export class Weapons {
       g.projectiles.fireBolt(hand.clone().addScaledVector(shotDir, 0.4), shotDir, { dmg: st.repulsorDmg, speed: 340 });
       g.fx.muzzle(hand);
       A.muzzleFlash();
+      A.kick(side);
       P.energy -= 1.2;
       this.shots++;
       audio.play('repulsor', null, 0.9);
@@ -158,15 +160,29 @@ export class Weapons {
     }
 
     // ----- Uniraggio -----
+    // Anticipazione: mezzo secondo di carica (petto in fuori, braccia indietro, reattore che si intensifica).
     if (usable && a.beam && this.beamReady && P.energy >= 30) {
-      this.beamT = 2.6;
+      this.beamCharge = 0.45;
       P.energy -= 30;
       this.beamCd = st.beamCooldown;
-      audio.play('beamStart');
-      bus.emit('beam', {});
-      g.rig.addTrauma(0.3);
+      A.play('beamCharge', { hold: true });
+      audio.play('spool');
+      g.rig.addTrauma(0.08);
     } else if (a.beam && !this.beamReady && usable) {
       bus.emit('beamNotReady', {});
+    }
+    if (this.beamCharge > 0) {
+      this.beamCharge -= dt;
+      A.reactorPower = 1 + (0.45 - Math.max(0, this.beamCharge)) * 6;
+      g.rig.rumble = Math.max(g.rig.rumble, 0.25);
+      if (this.beamCharge <= 0) {
+        this.beamT = 2.6;
+        A.stopClip('beamCharge', 0.12);
+        audio.play('beamStart');
+        bus.emit('beam', {});
+        g.rig.addTrauma(0.35);
+        g.rig.kickFov(-6);
+      }
     }
     this._updateBeam(dt, dir);
   }
@@ -204,7 +220,7 @@ export class Weapons {
     }
     this.missileRegen = 0;
     this.locks = [];
-    if (k) { g.rig.addTrauma(0.12); g.input.vibrate(0.3, 0.4, 120); }
+    if (k) { g.rig.addTrauma(0.12); g.input.vibrate(0.3, 0.4, 120); A.play('missileBrace'); }
   }
 
   _updateBeam(dt, dir) {
@@ -213,7 +229,7 @@ export class Weapons {
     if (!active) {
       this.beamGroup.visible = this.beamFlare.visible = this.beamHit.visible = false;
       this.beamLight.intensity = 0;
-      A.reactorPower = 1;
+      if (!(this.beamCharge > 0)) A.reactorPower = 1;
       g.player.poseOverride = null;
       return;
     }

@@ -36,6 +36,7 @@ Poi apri `http://localhost:8000` in Chrome, Edge o Firefox.
 | Ctrl / C | B | Scendi |
 | Shift | LB / L3 | Boost (scalda i propulsori) |
 | X | RB | Frenata aerea |
+| Q / E | X (+ stick) | Schivata a tonneau (breve invulnerabilità) |
 | Click sinistro | RT | Repulsori |
 | Click destro (tieni e rilascia) | LT | Aggancio multiplo e lancio micro-missili |
 | F | Y | Uniraggio |
@@ -62,6 +63,22 @@ src/fx        particelle ed effetti (esplosioni, detriti, scie, onde d'urto)
 src/game      orchestrazione del gioco e missioni
 src/ui        HUD, menu, laboratorio 3D
 ```
+
+### Animazioni
+
+Le animazioni sono procedurali e a strati (`src/armor/Animator.js`, `src/armor/Clips.js`):
+
+- **posa base** con dissolvenza morbida tra hovering, volo, boost, frenata;
+- **clip cinematografiche** a keyframe con easing (anticipazione → azione → recupero): decollo in due tempi
+  (accovacciata e slancio), preparazione all'atterraggio, atterraggio in tre punti con sguardo in alto e risalita,
+  scatto del boost, carica dell'uniraggio, lancio dei missili, gesti d'attesa, risveglio nel menu;
+- **moto secondario**: gli arti trascinano con accelerazioni e virate, vibrazione da spinta, oscillazione in hovering;
+- **molle del secondo ordine** su ogni giunto (follow-through e leggero overshoot), rinculo dei repulsori,
+  contraccolpi quando si viene colpiti, schivata a tonneau;
+- **regia della camera**: spinte di FOV, inclinazione nelle virate, inquadratura dal basso al decollo,
+  rotazione di tre quarti durante l'atterraggio, rallentatore sugli atterraggi da grande altezza e sulla caduta del Titan.
+
+Le pose chiave seguono lo storyboard generato con Higgsfield: `docs/storyboard-pose-chiave.jpg`.
 
 ### Armatura HD generata con Higgsfield
 

@@ -6,6 +6,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Thruster } from './Thruster.js';
 import { POSES } from './Poses.js';
+import { Animator } from './Animator.js';
 import { dampFactor, clamp } from '../core/MathUtil.js';
 
 export const SCHEMES = {
@@ -141,8 +142,12 @@ export class ArmorModel {
     this._e = new THREE.Euler();
     this._v = new THREE.Vector3();
 
+    this.recoil = { L: { x: 0, v: 0 }, R: { x: 0, v: 0 } };
+    this.faceRate = 5;
+    this._lookQ = new THREE.Quaternion();
     this._makeMaterials();
     this._build();
+    this.anim = new Animator(this);
     this.setScheme(schemeId);
   }
 
@@ -518,8 +523,29 @@ export class ArmorModel {
   }
 
   // ---------- controllo ----------
-  setPose(name, rate = 6) { if (POSES[name]) { this.pose = name; this.poseRate = rate; } }
-  setFaceplate(open) { this.faceTarget = open ? 1 : 0; }
+  /** Cambia la posa base; rate alto (>=50) = cambio istantaneo, altrimenti dissolvenza morbida. */
+  setPose(name, rate = 6) {
+    if (!POSES[name]) return;
+    this.pose = name;
+    this.poseRate = rate;
+    if (rate >= 50) this.snapPose(name);
+    else this.anim.setBase(name, Math.min(0.8, Math.max(0.12, 2.2 / rate)));
+  }
+  /** Porta subito tutti i giunti in una posa (senza molle), es. allo spawn. */
+  snapPose(name) {
+    const A = this.anim;
+    A.base = name; A.prevPose = POSES[name]; A.blend = 1;
+    for (const [n, st] of Object.entries(A.state)) {
+      const p = POSES[name][n] || [0, 0, 0];
+      st.y = [...p]; st.xp = [...p]; st.yd = [0, 0, 0];
+      this.joints[n].rotation.set(p[0], p[1], p[2]);
+    }
+  }
+  play(clip, opts) { return this.anim.play(clip, opts); }
+  stopClip(clip, fade) { this.anim.stop(clip, fade); }
+  /** Rinculo del braccio dopo un colpo di repulsore (oscillatore smorzato). */
+  kick(side, strength = 1) { this.recoil[side].v += 11 * strength; }
+  setFaceplate(open, rate = 5) { this.faceTarget = open ? 1 : 0; this.faceRate = rate; }
   setFlaps(open) { this.flapTarget = open ? 1 : 0; }
   setPods(open) { this.podTarget = open ? 1 : 0; }
   setEyes(on) { this.eyeTarget = on ? 1 : 0; }
@@ -540,29 +566,20 @@ export class ArmorModel {
 
   update(dt, time) {
     const J = this.joints;
-    const pose = POSES[this.pose];
-    const k = dampFactor(this.poseRate, dt);
-    // Pose base.
-    for (const name in J) {
-      const j = J[name];
-      const target = pose[name];
-      if (target) this._q.setFromEuler(this._e.set(target[0], target[1], target[2]));
-      else this._q.copy(j.userData.rest);
-      j.quaternion.slerp(this._q, k);
-    }
-    // Respiro e micro-movimenti.
+    // Strati di animazione (posa base + clip + moto secondario + molle).
+    this.anim.update(dt);
     this.breath += dt;
     const br = Math.sin(this.breath * 1.6);
     J.chest.scale.set(1 + br * 0.006, 1 + br * 0.008, 1 + br * 0.01);
-    J.spine.rotation.x += br * 0.004;
-    // Testa che guarda verso la direzione di mira.
+    // Testa che segue lo sguardo: direzione addolcita, poi sommata alla posa animata.
     if (this.lookDir) {
       J.neck.parent.getWorldQuaternion(this._q2);
       const local = this._v.copy(this.lookDir).applyQuaternion(this._q2.invert());
       const yaw = clamp(Math.atan2(local.x, local.z), -0.9, 0.9);
       const pitch = clamp(-Math.asin(clamp(local.y, -1, 1)), -0.9, 0.7);
       this._q.setFromEuler(this._e.set(pitch * 0.6, yaw * 0.7, 0));
-      J.neck.quaternion.slerp(this._q, dampFactor(8, dt));
+      this._lookQ.slerp(this._q, dampFactor(6, dt));
+      J.neck.quaternion.slerp(this._lookQ, 0.8);
     }
     // Braccia puntate (IK semplificata: la spalla allinea il braccio alla direzione).
     for (const side of ['L', 'R']) {
@@ -579,9 +596,19 @@ export class ArmorModel {
       this._q.setFromEuler(this._e.set(1.45, 0, 0));
       J['wrist' + side].quaternion.slerp(this._q, w);
     }
+    // Rinculo dei repulsori: il gomito si piega e la spalla sobbalza, poi tutto torna in sede.
+    for (const side of ['L', 'R']) {
+      const r = this.recoil[side];
+      r.v += (-260 * r.x - 22 * r.v) * dt;
+      r.x += r.v * dt;
+      if (Math.abs(r.x) < 1e-4 && Math.abs(r.v) < 1e-3) continue;
+      J['elbow' + side].rotateX(-r.x * 0.9);
+      J['shoulder' + side].rotateX(-r.x * 0.3);
+      J['wrist' + side].rotateX(r.x * 0.5);
+    }
     // Parti mobili.
     const mk = dampFactor(5, dt);
-    this.faceOpen += (this.faceTarget - this.faceOpen) * mk;
+    this.faceOpen += (this.faceTarget - this.faceOpen) * dampFactor(this.faceRate, dt);
     J.face.rotation.x = -1.32 * smooth(this.faceOpen);
     J.face.position.y = 0.21 + 0.012 * this.faceOpen;
     J.face.position.z = 0.015 - 0.035 * this.faceOpen;

@@ -38,10 +38,11 @@ export const POSES = {
     'hip*': [0.03, 0, 0.02], 'knee*': [0.04, 0, 0], 'ankle*': [0.9, 0, 0],
     neck: [-1.0, 0, 0], spine: [0.02, 0, 0],
   }),
+  // Storyboard pannello 4: busto indietro, gambe in avanti con ginocchia alte, palmi avanti all'altezza del petto.
   brake: sym({
-    'shoulder*': [-0.8, 0, 0.35], 'elbow*': [-0.2, 0, 0], 'wrist*': [1.5, 0, 0],
-    'hip*': [-0.65, 0, 0.08], 'knee*': [0.75, 0, 0], 'ankle*': [0.2, 0, 0],
-    spine: [-0.18, 0, 0], neck: [0.1, 0, 0],
+    'shoulder*': [-1.25, 0, 0.28], 'elbow*': [-0.3, 0, 0], 'wrist*': [1.5, 0, 0],
+    'hip*': [-1.05, 0, 0.1], 'knee*': [1.15, 0, 0], 'ankle*': [0.35, 0, 0],
+    spine: [-0.28, 0, 0], chest: [-0.08, 0, 0], neck: [0.3, 0, 0],
   }),
   land: {
     spine: [0.38, 0, 0], chest: [0.15, 0, 0], neck: [-0.25, 0, 0],
@@ -55,11 +56,13 @@ export const POSES = {
     'hip*': [-0.6, 0, 0.25], 'knee*': [1.0, 0, 0], 'ankle*': [0.4, 0, 0],
     neck: [-0.4, 0, 0],
   }),
-  unibeam: sym({
-    'shoulder*': [0.55, 0, 0.55], 'elbow*': [-0.5, 0, 0], 'wrist*': [1.2, 0, 0],
-    'hip*': [-0.25, 0, 0.1], 'knee*': [0.45, 0, 0], 'ankle*': [0.3, 0, 0],
-    spine: [-0.18, 0, 0], chest: [-0.12, 0, 0], neck: [0.15, 0, 0],
-  }),
+  // Storyboard pannello 5: petto in fuori, braccia spazzate indietro in modo asimmetrico, pugni chiusi.
+  unibeam: {
+    shoulderL: [0.95, 0, 0.5], elbowL: [-0.55, 0, 0], wristL: [0.3, 0, 0],
+    shoulderR: [0.6, 0, -0.3], elbowR: [-0.3, 0, 0], wristR: [0.3, 0, 0],
+    hipL: [-0.35, 0, 0.12], hipR: [0.05, 0, -0.1], kneeL: [0.6, 0, 0], kneeR: [0.3, 0, 0], ankleL: [0.3, 0, 0], ankleR: [0.4, 0, 0],
+    spine: [-0.22, 0.1, 0], chest: [-0.16, 0.08, 0], neck: [0.12, -0.1, 0],
+  },
   heroic: {
     'shoulderL': [0.15, 0, 0.32], 'elbowL': [-0.4, 0, 0], 'wristL': [1.3, 0, 0],
     'shoulderR': [-1.45, 0.1, -0.12], 'elbowR': [-0.08, 0, 0], 'wristR': [1.45, 0, 0],

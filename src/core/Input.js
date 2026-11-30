@@ -105,6 +105,8 @@ export class Input {
       missile: this.mouseButtons.has(2) || this.padVal(6) > 0.35,
       beam: this.keyPressed('KeyF') || this.padPressed.has(3),
       camera: this.keyPressed('KeyV') || this.padPressed.has(11),
+      // Schivata a tonneau: Q/E, oppure X del controller nella direzione dello stick.
+      dodge: this.keyPressed('KeyQ') ? -1 : this.keyPressed('KeyE') ? 1 : this.padPressed.has(2) ? (this.padAxis(0) < -0.2 ? -1 : 1) : 0,
       takeoff: this.keyPressed('Space') || this.padPressed.has(0),
       lookX: this.mouseDX * 0.0022 * sens,
       lookY: this.mouseDY * 0.0022 * sens * inv,

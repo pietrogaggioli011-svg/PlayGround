@@ -29,6 +29,23 @@ export function seeded(seed) {
   };
 }
 
+// Molla del secondo ordine (frequenza f, smorzamento z, risposta r): segue un valore con
+// inerzia e leggero overshoot, stabile a qualsiasi dt. Usata per assetto del corpo e camera.
+export class Spring {
+  constructor(v = 0) { this.y = v; this.yd = 0; this.xp = v; }
+  reset(v) { this.y = v; this.yd = 0; this.xp = v; }
+  update(x, dt, f = 2, z = 0.8, r = 0) {
+    if (dt <= 0) return this.y;
+    const w = 2 * Math.PI * f, k1 = z / (Math.PI * f), k2 = 1 / (w * w), k3 = (r * z) / w;
+    const k2s = Math.max(k2, (dt * dt) / 2 + (dt * k1) / 2, dt * k1);
+    const xd = (x - this.xp) / dt;
+    this.xp = x;
+    this.y += dt * this.yd;
+    this.yd += (dt * (x + k3 * xd - this.y - k1 * this.yd)) / k2s;
+    return this.y;
+  }
+}
+
 // Distanza punto-segmento al quadrato (per collisioni continue dei proiettili).
 export function segmentPointDist2(ax, ay, az, bx, by, bz, px, py, pz) {
   const abx = bx - ax, aby = by - ay, abz = bz - az;

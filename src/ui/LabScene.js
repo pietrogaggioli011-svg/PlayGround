@@ -167,10 +167,11 @@ export class LabScene {
   testPods() { this.armor.setPods(true); audio.play('servo'); setTimeout(() => this.armor.setPods(false), 1800); }
 
   /** Vestizione e decollo: maschera chiusa, occhi accesi, propulsori, sollevamento. */
+  /** Vestizione cinematografica: maschera che si chiude di scatto, risveglio, accovacciata, decollo. */
   suitUp(onDone) {
     this.sequence = { t: 0, onDone, fired: {} };
-    this.armor.setFaceplate(false);
-    this.armor.setEyes(true);
+    this.armor.anim.clips = [];
+    this.armor.setFaceplate(false, 14);
     audio.play('servo');
   }
 
@@ -195,11 +196,14 @@ export class LabScene {
       const k = Math.min(1, this.thrTest, 2.5 - this.thrTest);
       A.setThrust({ hands: k, feet: k, back: k, boost: k > 0.8 ? 1 : 0 });
       A.setFlaps(k > 0.5);
-      A.root.position.y = 1.25 + k * 0.15;
+      A.root.position.y = 1.25 + k * 0.15 + A.anim.rootY;
     } else if (!this.sequence) {
       A.setThrust({ hands: 0, feet: 0, back: 0, boost: 0 });
       A.setFlaps(false);
-      A.root.position.y = damp(A.root.position.y, 1.25, 4, dt);
+      A.root.position.y = damp(A.root.position.y, 1.25, 4, dt) + A.anim.rootY;
+      // In attesa, ogni tanto l'armatura si guarda attorno.
+      this.idleT = (this.idleT || 0) + dt;
+      if (this.idleT > 9 && this.view === 'main') { this.idleT = 0; A.play('lookAround'); }
     }
 
     // Sequenza di decollo.
@@ -207,14 +211,20 @@ export class LabScene {
     if (this.sequence) {
       const s = this.sequence;
       s.t += dt;
-      if (s.t > 0.8 && !s.fired.pose) { s.fired.pose = true; A.setPose('hover', 3); }
-      if (s.t > 1.2) {
-        const k = clamp((s.t - 1.2) / 1.2, 0, 1);
-        A.setThrust({ hands: k, feet: k * 1.1, back: 0, boost: s.t > 2.6 ? 1 : 0 });
-        if (!s.fired.thr) { s.fired.thr = true; audio.play('takeoff'); }
+      // 0.0  maschera che si chiude di scatto
+      // 0.35 occhi che si accendono con un lampo, risveglio (testa su, spalle indietro, pugni)
+      // 1.1  accovacciata mentre i propulsori si caricano
+      // 1.5  slancio verticale, la camera segue dal basso
+      if (s.t > 0.32 && !s.fired.eyes) { s.fired.eyes = true; A.setEyes(true); A.muzzleFlash(); audio.play('powerup'); A.setPose('idle', 4); A.play('awake'); }
+      if (s.t > 1.1 && !s.fired.crouch) { s.fired.crouch = true; A.play('crouch', { hold: true }); audio.play('spool'); }
+      if (s.t > 1.1) {
+        const k = clamp((s.t - 1.1) / 0.4, 0, 1);
+        A.setThrust({ hands: k * 0.6, feet: 0.3 + k * 0.8, back: 0, boost: s.t > 2.1 ? 1 : 0 });
       }
-      if (s.t > 2.2) { lift = (s.t - 2.2) * (s.t - 2.2) * 3; A.root.position.y = 1.25 + lift; }
-      if (s.t > 3.0 && !s.fired.done) { s.fired.done = true; s.onDone?.(); }
+      if (s.t > 1.5 && !s.fired.launch) { s.fired.launch = true; A.stopClip('crouch', 0.05); A.play('launch'); A.setPose('hover', 3); audio.play('takeoff'); }
+      if (s.t > 1.5) { lift = (s.t - 1.5) * (s.t - 1.5) * 4.5; }
+      A.root.position.y = 1.25 + lift + A.anim.rootY;
+      if (s.t > 2.45 && !s.fired.done) { s.fired.done = true; s.onDone?.(); }
     } else A.setPose(this.view === 'custom' && this.diagPose ? this.diagPoses[this.diagPose] : 'standby', 3);
     A.update(dt, this.t);
 
@@ -241,8 +251,9 @@ export class LabScene {
       look = new THREE.Vector3(-1.05, 1.3, 0);
     }
     if (this.sequence) {
-      target = new THREE.Vector3(0.6, 1.0, 3.4);
-      look = new THREE.Vector3(0, 1.4 + lift * 0.8, 0);
+      const st = this.sequence.t;
+      if (st < 1.0) { target = new THREE.Vector3(0.35, 2.05, 1.35); look = new THREE.Vector3(0, 2.05, 0); }       // primo piano sul volto
+      else { target = new THREE.Vector3(0.9, 0.55, 3.6); look = new THREE.Vector3(0, 1.6 + lift * 0.9, 0); }     // inquadratura dal basso
     }
     this.camPos.lerp(target, 1 - Math.exp(-2.2 * dt));
     this.camLook.lerp(look, 1 - Math.exp(-3 * dt));
