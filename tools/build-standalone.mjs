@@ -36,6 +36,19 @@ let html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 html = html.replace(/<script type="importmap">[\s\S]*?<\/script>\s*/, '');
 html = html.replace('<link rel="stylesheet" href="styles.css">', () => `<style>\n${css}\n</style>`);
 html = html.replace('<script type="module" src="src/main.js"></script>', () => `<script>\n/* Three.js (MIT) © 2010-2024 three.js authors */\n${js}\n</script>`);
+// Incorpora gli asset del manifest (es. l'armatura HD generata con Higgsfield) come base64.
+const manifestPath = path.join(root, 'assets/manifest.json');
+if (fs.existsSync(manifestPath)) {
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  const files = {};
+  for (const v of Object.values(manifest)) {
+    if (typeof v === 'string' && /\.(glb|gltf)$/i.test(v) && fs.existsSync(path.join(root, v))) {
+      files[v] = 'data:model/gltf-binary;base64,' + fs.readFileSync(path.join(root, v)).toString('base64');
+    }
+  }
+  const payload = JSON.stringify({ manifest, files }).replace(/</g, '\\u003c');
+  html = html.replace('<script>\n/* Three.js', () => `<script>window.__IRON_ASSETS = ${payload};</script>\n<script>\n/* Three.js`);
+}
 const out = path.join(root, 'dist/iron-protocol.html');
 fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(out, html);

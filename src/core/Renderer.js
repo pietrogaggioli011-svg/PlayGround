@@ -7,6 +7,32 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { settings } from './Settings.js';
 
+// Protezione HDR alla fonte: nessun materiale può scrivere luminosità enormi nel buffer a 16 bit.
+// (Un riflesso speculare a pochi centimetri da una luce supera il limite del half-float -> infinito,
+// e il bloom lo spande su tutto lo schermo trasformandolo in NaN = schermo nero.)
+THREE.ShaderChunk.opaque_fragment = THREE.ShaderChunk.opaque_fragment.replace(
+  'gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
+  'gl_FragColor = vec4( clamp( outgoingLight, vec3( 0.0 ), vec3( 48.0 ) ), diffuseColor.a );'
+);
+
+// Secondo livello di protezione prima del bloom: azzera NaN, limita infiniti e valori estremi.
+const SanitizeShader = {
+  uniforms: { tDiffuse: { value: null } },
+  vertexShader: /* glsl */`
+    varying vec2 vUv;
+    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+  `,
+  fragmentShader: /* glsl */`
+    uniform sampler2D tDiffuse;
+    varying vec2 vUv;
+    float safe(float v) { return v < 1e4 ? max(v, 0.0) : (v >= 1e4 ? 48.0 : 0.0); }
+    void main() {
+      vec4 c = texture2D(tDiffuse, vUv);
+      gl_FragColor = vec4(min(vec3(safe(c.r), safe(c.g), safe(c.b)), vec3(48.0)), 1.0);
+    }
+  `,
+};
+
 const CinematicShader = {
   uniforms: {
     tDiffuse: { value: null },
@@ -37,12 +63,13 @@ const CinematicShader = {
       float r = length(d * vec2(uAspect, 1.0)) / uAspect * 1.6;
       // Sfocatura radiale proporzionale alla velocità (solo ai bordi).
       float blur = uSpeed * 0.045 * smoothstep(0.2, 0.9, r);
-      vec3 col = vec3(0.0);
-      for (int i = 0; i < 8; i++) {
-        float t = float(i) / 7.0;
-        col += texture2D(tDiffuse, uv - d * blur * t).rgb;
+      vec3 col;
+      if (blur < 0.0005) col = texture2D(tDiffuse, uv).rgb;   // nessun costo quando si è lenti
+      else {
+        col = vec3(0.0);
+        for (int i = 0; i < 6; i++) col += texture2D(tDiffuse, uv - d * blur * (float(i) / 5.0)).rgb;
+        col /= 6.0;
       }
-      col /= 8.0;
       // Aberrazione cromatica.
       float ca = (uAberration + uSpeed * 0.004 + uDamage * 0.008) * r;
       col.r = mix(col.r, texture2D(tDiffuse, uv + d * ca).r, 0.85);
@@ -72,6 +99,8 @@ export class RenderSystem {
     this.scene = null;
     this.camera = null;
     this.time = 0;
+    this.dynScale = 1;          // risoluzione dinamica: scala adattiva per mantenere il framerate
+    this._ftAcc = 0; this._ftN = 0; this._ftCooldown = 2;
     this._buildComposer();
     addEventListener('resize', () => this.resize());
     settings.onChange((k) => {
@@ -87,7 +116,8 @@ export class RenderSystem {
     this.composer = new EffectComposer(this.renderer, rt);
     this.renderPass = new RenderPass(this.scene || new THREE.Scene(), this.camera || new THREE.PerspectiveCamera());
     this.composer.addPass(this.renderPass);
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.55, 0.82);
+    this.composer.addPass(new ShaderPass(SanitizeShader));
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.45, 0.42, 0.9);
     this.bloom.enabled = q.bloom;
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
@@ -111,6 +141,7 @@ export class RenderSystem {
     const res = settings.get('resolution');
     let pr = res === 'auto' ? Math.min(devicePixelRatio || 1, settings.q.pixelCap) : Number(res) / h;
     pr *= settings.get('renderScale');
+    if (settings.get('dynamicRes')) pr *= this.dynScale;
     return Math.max(0.35, Math.min(pr, 4));
   }
   internalResolution() {
@@ -131,8 +162,23 @@ export class RenderSystem {
     this.onResize?.(w, h, pr);
   }
 
+  // Abbassa la risoluzione interna se il framerate scende sotto ~52 FPS, la rialza quando c'è margine.
+  _adaptResolution(dt) {
+    if (!settings.get('dynamicRes')) { if (this.dynScale !== 1) { this.dynScale = 1; this.resize(); } return; }
+    this._ftAcc += dt; this._ftN++;
+    this._ftCooldown -= dt;
+    if (this._ftAcc < 1 || this._ftCooldown > 0) return;
+    const avg = this._ftAcc / this._ftN;
+    this._ftAcc = 0; this._ftN = 0;
+    let next = this.dynScale;
+    if (avg > 1 / 52) next = Math.max(0.55, this.dynScale * (avg > 1 / 35 ? 0.82 : 0.9));
+    else if (avg < 1 / 58 && this.dynScale < 1) next = Math.min(1, this.dynScale * 1.06);
+    if (Math.abs(next - this.dynScale) > 0.01) { this.dynScale = next; this.resize(); this._ftCooldown = 1.5; }
+  }
+
   render(dt) {
     if (!this.scene || !this.camera) return;
+    this._adaptResolution(dt);
     this.time += dt;
     this.cine.uniforms.uTime.value = this.time;
     this.composer.render(dt);

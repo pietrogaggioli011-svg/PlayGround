@@ -133,9 +133,14 @@ export class HUD {
       this.warn('bounds', 'LIMITE AREA OPERATIVA', Math.max(Math.abs(p.pos.x), Math.abs(p.pos.z)) > 3900, true);
     }
 
-    this._drawCompass(g.rig.yaw);
-    this._drawGauges(p);
-    this._drawRadar(p, g.rig.yaw);
+    // I canvas 2D si ridisegnano a 30 Hz: risparmio di CPU senza differenze visibili.
+    this.canvasT = (this.canvasT || 0) - dt;
+    if (this.canvasT <= 0) {
+      this.canvasT = 1 / 30;
+      this._drawCompass(g.rig.yaw);
+      this._drawGauges(p);
+      this._drawRadar(p, g.rig.yaw);
+    }
     this._updateMarkers(cam, w, h);
 
     // Mirino.

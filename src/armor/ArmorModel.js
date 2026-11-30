@@ -114,7 +114,8 @@ function sculptHead(geo, r) {
 const HEAD_R = 0.12;
 
 export class ArmorModel {
-  constructor(schemeId = 'classic') {
+  constructor(schemeId = 'classic', { minimalLights = false } = {}) {
+    this.minimalLights = minimalLights;
     this.root = new THREE.Group();
     this.root.name = 'armor';
     this.body = new THREE.Group();          // scala globale della figura
@@ -170,7 +171,7 @@ export class ArmorModel {
     this.mats.dark.color.set(s.dark);
     this.glowColor.set(s.glow);
     for (const t of this.thrusters) t.setColor(this.glowColor);
-    this.reactorLight.color.copy(this.glowColor);
+    this.reactorLight?.color.copy(this.glowColor);
   }
 
   // ---------- costruzione ----------
@@ -201,6 +202,7 @@ export class ArmorModel {
     if (Array.isArray(p)) m.position.set(...p); else m.position.copy(p);
     if (q) m.quaternion.copy(q); else m.rotation.set(...r);
     m.scale.set(...s);
+    m.userData.proc = true;
     this.joints[joint].add(m);
     return m;
   }
@@ -212,6 +214,7 @@ export class ArmorModel {
       const mesh = new THREE.Mesh(merged, this.mats[mat]);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
+      mesh.userData.proc = true;
       this.joints[joint].add(mesh);
     }
     this.buckets.clear();
@@ -479,15 +482,39 @@ export class ArmorModel {
       this.thr[name] = t;
     }
     // Luci dinamiche: i propulsori illuminano l'ambiente circostante.
-    this.footLight = new THREE.PointLight(0x9fdcff, 0, 26, 2);
-    this.handLight = new THREE.PointLight(0x9fdcff, 0, 18, 2);
-    this.reactorLight = new THREE.PointLight(0xbff0ff, 0.6, 3, 2);
-    this.reactorLight.position.set(0, 0.2, 0.3);
-    this.joints.chest.add(this.reactorLight);
-    this.root.add(this.footLight, this.handLight);
+    // Nel gioco basta una luce (meno luci = shader più leggeri su tutta la città).
+    this.footLight = new THREE.PointLight(0x9fdcff, 0, 22, 2);
+    this.root.add(this.footLight);
+    this.handLight = null;
+    this.reactorLight = null;
+    if (!this.minimalLights) {
+      this.handLight = new THREE.PointLight(0x9fdcff, 0, 14, 2);
+      this.reactorLight = new THREE.PointLight(0xbff0ff, 0.6, 3, 2);
+      this.reactorLight.position.set(0, 0.2, 0.32);
+      this.joints.chest.add(this.reactorLight);
+      this.root.add(this.handLight);
+    }
 
-    for (const j of Object.values(this.joints)) j.userData.rest.copy(j.quaternion);
+    for (const j of Object.values(this.joints)) { j.userData.rest.copy(j.quaternion); j.userData.restPos = j.position.clone(); }
     this.thrustLevels = { hands: 0, feet: 0, back: 0, boost: 0 };
+  }
+
+  /** 'procedural' = modello generato dal codice; 'hd' = modello ad alta definizione (Higgsfield) se caricato. */
+  setModelMode(mode) {
+    const hd = mode === 'hd' && this.hasHD;
+    this.modelMode = hd ? 'hd' : 'procedural';
+    // Il modello HD usa lunghezze di braccia/gambe calibrate sulla sua mesh.
+    for (const [n, j] of Object.entries(this.joints)) {
+      const p = hd && this.hdJointPos?.get(n);
+      if (p) j.position.copy(p); else if (j.userData.restPos && !['face', 'podL', 'podR'].includes(n)) j.position.copy(j.userData.restPos);
+    }
+    for (const j of Object.values(this.joints)) {
+      for (const c of j.children) {
+        if (c.userData.proc) c.visible = !hd || c === this.reactor;
+        if (c.userData.hd) c.visible = hd;
+      }
+    }
+    if (this.reactorHalo) this.reactorHalo.visible = hd;
   }
 
   // ---------- controllo ----------
@@ -572,7 +599,7 @@ export class ArmorModel {
     const pulse = 0.85 + Math.sin(time * 3.1) * 0.12;
     this.eyeMat.color.copy(g).multiplyScalar(0.3 + this.eyePower * 4.5);
     this.reactorMat.color.setRGB(1, 1, 1).lerp(g, 0.3).multiplyScalar((1.4 + pulse * 2.2) * this.reactorPower);
-    this.reactorLight.intensity = 0.4 * pulse * this.reactorPower;
+    if (this.reactorLight) this.reactorLight.intensity = 0.4 * pulse * this.reactorPower;
     const tl = this.thrustLevels;
     this.palmMat.color.copy(g).multiplyScalar(0.6 + tl.hands * 4);
     this.soleMat.color.copy(g).multiplyScalar(0.6 + tl.feet * 4);
@@ -590,14 +617,18 @@ export class ArmorModel {
     const a = new THREE.Vector3(), b = new THREE.Vector3();
     this.emitters.footL.getWorldPosition(a); this.emitters.footR.getWorldPosition(b);
     this.root.worldToLocal(a.add(b).multiplyScalar(0.5));
-    this.footLight.position.copy(a).y -= 0.4;
-    this.footLight.intensity = (this.thr.footL.thrust * 60 + this.thr.footL.boost * 90);
-    this.emitters.handL.getWorldPosition(a); this.emitters.handR.getWorldPosition(b);
-    this.root.worldToLocal(a.add(b).multiplyScalar(0.5));
-    this.handLight.position.copy(a);
-    this.handLight.intensity = this.thr.handL.thrust * 25 + this.flash * 120;
+    // La luce sta ben sotto i piedi: mai a pochi centimetri dal metallo lucido.
+    this.footLight.position.copy(a).y -= 1.3;
+    this.footLight.intensity = this.thr.footL.thrust * 28 + this.thr.footL.boost * 40 + this.flash * 20;
+    if (this.handLight) {
+      this.emitters.handL.getWorldPosition(a); this.emitters.handR.getWorldPosition(b);
+      this.root.worldToLocal(a.add(b).multiplyScalar(0.5));
+      this.handLight.position.copy(a).z += 0.6;
+      this.handLight.intensity = this.thr.handL.thrust * 10 + this.flash * 30;
+      this.handLight.color.copy(g);
+    }
     this.flash = Math.max(0, (this.flash || 0) - dt * 8);
-    this.footLight.color.copy(g); this.handLight.color.copy(g);
+    this.footLight.color.copy(g);
   }
 
   muzzleFlash() { this.flash = 1; }

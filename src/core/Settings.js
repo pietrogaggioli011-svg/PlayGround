@@ -15,6 +15,8 @@ export const DEFAULTS = {
   music: 0.45,
   shake: 1,
   reduceFlash: false,
+  dynamicRes: true,
+  armorModel: 'hd',
   voice: true,
   voiceVol: 0.9,
   voiceName: '',
@@ -22,8 +24,8 @@ export const DEFAULTS = {
 
 export const QUALITY = {
   low: { shadows: false, shadowSize: 1024, bloom: false, msaa: 0, pixelCap: 1, traffic: 90, clouds: 1, lamps: 0.4, particles: 0.5 },
-  medium: { shadows: true, shadowSize: 1024, bloom: true, msaa: 2, pixelCap: 1.25, traffic: 170, clouds: 2, lamps: 0.7, particles: 0.75 },
-  high: { shadows: true, shadowSize: 2048, bloom: true, msaa: 4, pixelCap: 2, traffic: 280, clouds: 2, lamps: 1, particles: 1 },
+  medium: { shadows: true, shadowSize: 1024, bloom: true, msaa: 0, pixelCap: 1, traffic: 160, clouds: 1, lamps: 0.6, particles: 0.7 },
+  high: { shadows: true, shadowSize: 2048, bloom: true, msaa: 2, pixelCap: 1.5, traffic: 260, clouds: 2, lamps: 1, particles: 1 },
   ultra: { shadows: true, shadowSize: 4096, bloom: true, msaa: 4, pixelCap: 3, traffic: 380, clouds: 2, lamps: 1, particles: 1 },
 };
 

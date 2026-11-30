@@ -265,7 +265,7 @@ export class City {
     const unitMat = new THREE.MeshStandardMaterial({ color: 0x5a5d62, roughness: 0.6, metalness: 0.5 });
     const units = new THREE.InstancedMesh(box, unitMat, roofUnits.length);
     roofUnits.forEach((u, k) => { m4.makeScale(u.w, u.h, u.d).setPosition(u.x, u.y, u.z); units.setMatrixAt(k, m4); });
-    units.castShadow = true; units.receiveShadow = true;
+    units.castShadow = false; units.receiveShadow = true;
     this.group.add(units);
 
     // Antenne con luce rossa lampeggiante.
@@ -305,7 +305,7 @@ export class City {
     g.position.set(c.x, 0, c.z);
     const glass = makeFacadeMaterial({ glass: 1, wall: 0x22303c, glassColor: 0x203a58, wallMetal: 0.85, wallRough: 0.2, winW: 2.0, floorH: 4.6, litAmount: 0.55, lit: 0xcfe8ff });
     const trim = new THREE.MeshStandardMaterial({ color: 0x9aa4ae, metalness: 1, roughness: 0.25 });
-    const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 2.2, 3.2) });
+    const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 1.15, 1.7) });
     this.towerGlow = glow;
     const sections = [[0, 150, 36, 33], [150, 300, 30, 27], [300, 390, 24, 22]];
     for (const [y0, y1, r0, r1] of sections) {
@@ -340,7 +340,7 @@ export class City {
     const pillar = new THREE.Mesh(new THREE.CylinderGeometry(10, 18, 8, 16), trim);
     pillar.position.y = 390;
     g.add(pillar);
-    const padRing = new THREE.Mesh(new THREE.TorusGeometry(19, 0.35, 8, 64), glow);
+    const padRing = new THREE.Mesh(new THREE.TorusGeometry(19, 0.22, 8, 64), glow);
     padRing.rotation.x = Math.PI / 2; padRing.position.y = padY + 0.05;
     g.add(padRing);
     const padRing2 = new THREE.Mesh(new THREE.TorusGeometry(8, 0.25, 8, 48), glow);
@@ -348,7 +348,7 @@ export class City {
     g.add(padRing2);
     for (let k = 0; k < 12; k++) {
       const a = (k / 12) * Math.PI * 2;
-      const l = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2, 0.6) }));
+      const l = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.2, 0.4) }));
       l.position.set(Math.cos(a) * 22.5, padY + 0.3, Math.sin(a) * 22.5);
       g.add(l);
     }
@@ -400,7 +400,7 @@ export class City {
       m4.compose(p.set(l.x, 0, l.z), q, s);
       poles.setMatrixAt(k, m4); heads.setMatrixAt(k, m4);
     });
-    poles.castShadow = true;
+    poles.castShadow = false;
     this.group.add(poles, heads);
   }
 
@@ -425,7 +425,7 @@ export class City {
       trunks.setMatrixAt(k, m4); crowns.setMatrixAt(k, m4);
       crowns.setColorAt(k, col.setHSL(0.25 + R() * 0.08, 0.4, 0.25 + R() * 0.1));
     });
-    crowns.castShadow = true;
+    crowns.castShadow = false;
     this.group.add(trunks, crowns);
     // Pavimentazione della piazza centrale: anello luminoso.
     const ring = new THREE.Mesh(new THREE.RingGeometry(60, 62, 96), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 1.4, 2) }));

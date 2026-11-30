@@ -1,5 +1,9 @@
 {
-  "armor": null,
+  "armor": "assets/models/armor_hd.glb",
+  "armorSource": "Higgsfield · Tripo text-to-3D, texture ridotte a 1024 px WebP",
+  "armorYaw": -1.5708,
+  "armorArmAngle": 1.4,
+  "armorLegAngle": 0.22,
   "armorScale": 1,
-  "armorOffsetY": -1.12
+  "armorReactorOffset": 0.05
 }

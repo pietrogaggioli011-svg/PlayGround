@@ -63,10 +63,18 @@ src/game      orchestrazione del gioco e missioni
 src/ui        HUD, menu, laboratorio 3D
 ```
 
+### Armatura HD generata con Higgsfield
+
+`assets/models/armor_hd.glb` è un modello 3D generato con Higgsfield (Tripo, text-to-3D con texture PBR, ridotte a 1024 px WebP).
+Il modello è statico: `src/armor/RigidSkin.js` lo divide automaticamente in piastre rigide agganciate ai giunti del rig
+(con calibrazione automatica di braccia e gambe), così segue tutte le pose di volo e combattimento.
+In ARMOR CUSTOMIZATION puoi scegliere tra *Armatura HD* e *Armatura procedurale* (quest'ultima supporta gli schemi colore).
+
 ### Sostituire i modelli procedurali
 
 Metti un file `.glb` in `assets/models/` e indica il percorso in `assets/manifest.json` (es. `"armor": "assets/models/armor.glb"`).
-L'armatura importata viene montata sul rig esistente: propulsori, luci, HUD e fisica restano attivi.
+Il modello deve essere in posa A o T; `armorYaw` corregge l'orientamento (il fronte deve guardare verso +Z).
+Viene diviso in piastre rigide e montato sul rig esistente: propulsori, luci, HUD e fisica restano attivi.
 
 ### Versione classica
 

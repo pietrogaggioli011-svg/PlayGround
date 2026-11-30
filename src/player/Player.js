@@ -15,12 +15,14 @@ export class Player {
   constructor(scene, city, effects) {
     this.city = city;
     this.fx = effects;
-    this.armor = new ArmorModel(save.data.scheme);
+    this.armor = new ArmorModel(save.data.scheme, { minimalLights: true });
     this.root = this.armor.root;
     scene.add(this.root);
     this.armor.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
 
     this.pos = new THREE.Vector3();
+    this.prevPos = new THREE.Vector3();
+    this.renderPos = new THREE.Vector3();   // posizione interpolata tra due passi fisici
     this.vel = new THREE.Vector3();
     this.radius = 0.9;
     this.state = 'ground'; // ground | air
@@ -54,6 +56,8 @@ export class Player {
 
   spawn(pos, yaw = 0) {
     this.pos.copy(pos);
+    this.prevPos.copy(pos);
+    this.renderPos.copy(pos);
     this.vel.set(0, 0, 0);
     this.yaw = yaw;
     this.state = 'ground';
@@ -86,8 +90,11 @@ export class Player {
   update(dt, a, rig) {
     this.acc += dt;
     let steps = 0;
-    while (this.acc >= STEP && steps < 8) { this._physics(STEP, a, rig); this.acc -= STEP; steps++; }
+    while (this.acc >= STEP && steps < 8) { this.prevPos.copy(this.pos); this._physics(STEP, a, rig); this.acc -= STEP; steps++; }
     if (steps === 8) this.acc = 0;
+    // Interpolazione: niente scatti quando il refresh dello schermo non è multiplo di 120 Hz.
+    this.renderPos.lerpVectors(this.prevPos, this.pos, this.acc / STEP);
+    if (this.prevPos.distanceToSquared(this.pos) > 400) this.renderPos.copy(this.pos);
     this._systems(dt, a);
     this._visuals(dt, a, rig);
   }
@@ -303,7 +310,7 @@ export class Player {
 
   _sync() {
     // Il perno di rotazione è il baricentro (bacino): la figura ruota attorno ad esso.
-    this.root.position.copy(this.pos);
+    this.root.position.copy(this.renderPos);
     if (this.state === 'ground' && this.landTimer > 0) this.root.position.y -= 0.42 * Math.min(1, this.landTimer * 2);
     // Rollio attorno all'asse di avanzamento orizzontale: funziona sia in hover (inclinazione laterale)
     // sia in volo orizzontale (virata con il corpo disteso).

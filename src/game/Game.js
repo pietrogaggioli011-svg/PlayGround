@@ -232,7 +232,7 @@ export class Game {
 
     const p = this.player;
     this.rig.rumble = damp(this.rig.rumble, p.boosting ? 0.35 : 0, 4, realDt);
-    this.rig.update(realDt, p.pos, p.speed, p.boosting ? 1 : 0);
+    this.rig.update(realDt, p.renderPos, p.speed, p.boosting ? 1 : 0);
     this.env.update(dt, this.camera.position);
     cityUniforms.uWet.value = this.env.w.rain;
     this.city.update(dt, this.env.elapsed, this.env.nightFactor, this.camera.position);

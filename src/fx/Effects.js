@@ -39,7 +39,7 @@ export class Effects {
     }
     // Pool di luci dinamiche per le esplosioni.
     this.lights = [];
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 2; i++) {
       const l = new THREE.PointLight(0xffa050, 0, 120, 2);
       scene.add(l);
       this.lights.push({ l, life: 0, max: 1, power: 0 });

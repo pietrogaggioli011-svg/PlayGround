@@ -32,7 +32,13 @@ const cloudFrag = /* glsl */`
   float fbm(vec2 p) {
     float v = 0.0, a = 0.5;
     mat2 m = mat2(1.6, 1.2, -1.2, 1.6);
-    for (int i = 0; i < 6; i++) { v += a * noise(p); p = m * p; a *= 0.5; }
+    for (int i = 0; i < 5; i++) { v += a * noise(p); p = m * p; a *= 0.5; }
+    return v;
+  }
+  float fbm3(vec2 p) {
+    float v = 0.0, a = 0.5;
+    mat2 m = mat2(1.6, 1.2, -1.2, 1.6);
+    for (int i = 0; i < 3; i++) { v += a * noise(p); p = m * p; a *= 0.5; }
     return v;
   }
   void main() {
@@ -40,7 +46,7 @@ const cloudFrag = /* glsl */`
     float n = fbm(p);
     float d = smoothstep(1.0 - uCoverage, 1.0 - uCoverage + 0.28, n);
     // Illuminazione fittizia: campione spostato verso il sole per simulare lo spessore della nube.
-    float n2 = fbm(p + uSunDir.xz * 0.06);
+    float n2 = fbm3(p + uSunDir.xz * 0.06) + 0.06;
     float shade = clamp(0.55 + (n - n2) * 3.0, 0.15, 1.0);
     vec3 lit = mix(uSkyColor * 0.9, uSunColor, shade);
     lit = mix(lit, vec3(0.18, 0.2, 0.23), uDark);

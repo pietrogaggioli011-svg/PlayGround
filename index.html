@@ -179,7 +179,7 @@
           <button data-nav class="tab" data-tab="upgrades">Potenziamenti</button>
           <button data-nav class="tab" data-tab="diag">Diagnostica</button>
         </div>
-        <div class="tab-body" id="tab-colors"><div id="scheme-list" class="scheme-list"></div></div>
+        <div class="tab-body" id="tab-colors"><div id="model-choice" class="model-choice"></div><div id="scheme-list" class="scheme-list"></div></div>
         <div class="tab-body hidden" id="tab-upgrades"><div id="upgrade-list"></div></div>
         <div class="tab-body hidden" id="tab-diag">
           <p class="muted">Trascina sull'armatura per ruotarla, rotella per lo zoom.</p>
@@ -219,6 +219,7 @@
             <div class="muted small" id="res-info"></div>
             <label class="field">Campo visivo <output data-out="fov"></output>
               <input type="range" data-nav data-set="fov" min="60" max="95" step="1"></label>
+            <label class="check"><input type="checkbox" data-nav data-set="dynamicRes"> Risoluzione dinamica (più fluido)</label>
             <label class="check"><input type="checkbox" data-nav data-set="showFps"> Mostra FPS</label>
           </div>
           <div>

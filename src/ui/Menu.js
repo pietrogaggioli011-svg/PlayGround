@@ -170,6 +170,21 @@ export class Menu {
   }
 
   _buildSchemes() {
+    // Scelta del modello: HD (generato con Higgsfield) oppure procedurale (colori personalizzabili).
+    const mc = $('model-choice');
+    mc.innerHTML = '';
+    if (this.app.assets?.hasArmor) {
+      const hd = settings.get('armorModel') === 'hd';
+      for (const [id, label, sub] of [['hd', 'Armatura HD', 'Modello 3D Higgsfield'], ['procedural', 'Armatura procedurale', 'Colori personalizzabili']]) {
+        const b = document.createElement('button');
+        b.setAttribute('data-nav', '');
+        b.className = (id === 'hd') === hd ? 'active' : '';
+        b.innerHTML = `${label}<small>${sub}</small>`;
+        b.addEventListener('click', () => { settings.set('armorModel', id); this._buildSchemes(); this._focus(); });
+        mc.appendChild(b);
+      }
+      if (hd) mc.insertAdjacentHTML('beforeend', '<div class="model-note">Il modello HD ha i colori originali: scegli uno schema per passare all\'armatura procedurale.</div>');
+    }
     const list = $('scheme-list');
     list.innerHTML = '';
     for (const [id, s] of Object.entries(SCHEMES)) {
@@ -178,7 +193,7 @@ export class Menu {
       b.setAttribute('data-nav', '');
       const hex = (c) => '#' + c.toString(16).padStart(6, '0');
       b.innerHTML = `<span class="sw"><i style="background:${hex(s.primary)}"></i><i style="background:${hex(s.secondary)}"></i><i style="background:${hex(s.glow)}"></i></span>${s.name}`;
-      b.addEventListener('click', () => { save.setScheme(id); this.app.lab.setScheme(id); this._buildSchemes(); this._focus(); });
+      b.addEventListener('click', () => { save.setScheme(id); this.app.lab.setScheme(id); if (settings.get('armorModel') === 'hd') settings.set('armorModel', 'procedural'); this._buildSchemes(); this._focus(); });
       list.appendChild(b);
     }
   }

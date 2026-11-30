@@ -176,6 +176,11 @@ table.controls td:first-child { color: var(--cyan); font-weight: 700; white-spac
 .tabs { display: flex; gap: 6px; margin-bottom: 14px; }
 .tab { flex: 1; font-size: 15px; padding: 8px 10px; }
 .tab.active { border-color: var(--gold); border-left-color: var(--gold); background: rgba(242, 193, 78, 0.16); }
+.model-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.model-choice button { font-size: 15px; text-align: left; }
+.model-choice button small { display: block; font-size: 13px; color: #9db3c8; font-weight: 500; }
+.model-choice button.active { border-color: var(--gold); border-left-color: var(--gold); background: rgba(242, 193, 78, 0.16); }
+.model-note { grid-column: 1 / -1; font-size: 13px; color: #9db3c8; }
 .scheme-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .scheme { display: flex; align-items: center; gap: 10px; font-size: 15px; padding: 10px; }
 .scheme .sw { display: flex; width: 44px; height: 26px; border: 1px solid rgba(255, 255, 255, 0.3); }
