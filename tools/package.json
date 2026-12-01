@@ -1,0 +1,6 @@
+{
+  "name": "elemental-wars-dev-tools",
+  "private": true,
+  "description": "Dev/test tooling only (not shipped). Provides a local copy of three.js for headless tests.",
+  "dependencies": { "three": "0.160.0" }
+}
