@@ -1,5 +1,11 @@
 # PlayGround
 
+## 🥋 Arena del Drago
+
+Arena 3D di arti marziali esplorabile (Three.js, file unico `index.html`): arena centrale con tribune, tempio sulla montagna con boss, foresta di bambù con manichini, stagno con ponte e cascata, picco raggiungibile saltando sui pilastri, rovine e viale dei portali. Combo pugno/calcio, calcio rotante, calcio in picchiata, parata, scatto, onda di Chi e 14 Sfere del Chi da raccogliere. Controlli touch su mobile.
+
+Apri `index.html` in un browser (serve connessione per caricare Three.js dalla CDN).
+
 <!-- omgithub:readme:start -->
 ## 🚀 Build, play, and remix with OMGithub
 
