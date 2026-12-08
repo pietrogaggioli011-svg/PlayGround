@@ -319,7 +319,7 @@ export class World {
     };
     const sky = new Sky();
     sky.scale.setScalar(40000);
-    setup(sky, 1.25);
+    setup(sky, 1.12);
     scene.add(sky);
     this.sky = sky;
 
@@ -368,7 +368,7 @@ export class World {
   }
 
   _buildTerrain() {
-    const SIZE = 7600, SEG = 340;
+    const SIZE = 7600, SEG = 300;
     const geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG).rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {

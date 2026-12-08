@@ -13,6 +13,7 @@ import { Enemies } from './enemies.js';
 import { Missions } from './missions.js';
 import { HUD } from './hud.js';
 import { Sfx } from './audio.js';
+import { QUALITY, loadSettings, saveSettings, DynamicResolution } from './settings.js';
 
 // Immagine del titolo generata con Higgsfield (opzionale): es. 'assets/art/keyart.jpg'
 const KEYART = null;
@@ -24,7 +25,7 @@ const $ = (id) => document.getElementById(id);
 // ---------------------------------------------------------------------------
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.85;
@@ -36,7 +37,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.3, 30000);
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.5, 0.4, 1.0);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.5, 0.4, 1.05);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
@@ -54,19 +55,100 @@ function resize() {
 addEventListener('resize', resize);
 
 // ---------------------------------------------------------------------------
+// Impostazioni: qualità grafica, risoluzione dinamica, controlli, audio
+// ---------------------------------------------------------------------------
+
+const settings = loadSettings();
+let basePR = 1;
+const dynres = new DynamicResolution((k) => {
+  renderer.setPixelRatio(basePR * k);
+  composer.setPixelRatio(basePR * k);
+  resize();
+});
+
+function applyQuality() {
+  const q = QUALITY[settings.quality];
+  basePR = Math.min(devicePixelRatio || 1, q.pr);
+  bloom.enabled = q.bloom;
+  for (const rt of [composer.renderTarget1, composer.renderTarget2]) {
+    if (rt.samples !== q.msaa) { rt.samples = q.msaa; rt.dispose(); }
+  }
+  const sun = g.world && g.world.sun;
+  if (sun) {
+    sun.castShadow = q.shadows;
+    if (sun.shadow.mapSize.x !== q.shadowSize) {
+      sun.shadow.mapSize.set(q.shadowSize, q.shadowSize);
+      if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+    }
+  }
+  dynres.enabled = settings.dynamic;
+  dynres.reset();
+}
+
+function applySettings() {
+  applyQuality();
+  if (g.rig) {
+    g.rig.sens = 0.0022 * settings.sens;
+    g.rig.invertY = settings.invertY;
+    g.rig.baseFov = settings.fov;
+  }
+  sfx.setVolume(settings.volume);
+  $('fps').classList.toggle('hidden', !settings.fps);
+}
+
+function syncSettingsUI() {
+  for (const b of $('setQuality').children) b.classList.toggle('on', b.dataset.v === settings.quality);
+  $('qualityHint').textContent = QUALITY[settings.quality].hint;
+  $('setDyn').classList.toggle('on', settings.dynamic);
+  $('setInvert').classList.toggle('on', settings.invertY);
+  $('setFps').classList.toggle('on', settings.fps);
+  $('setSens').value = settings.sens; $('sensOut').textContent = settings.sens.toFixed(2) + '×';
+  $('setFov').value = settings.fov; $('fovOut').textContent = settings.fov + '°';
+  $('setVol').value = settings.volume; $('volOut').textContent = Math.round(settings.volume * 100) + '%';
+}
+
+function changeSetting(k, v, heavy = false) {
+  settings[k] = v;
+  saveSettings(settings);
+  syncSettingsUI();
+  if (heavy) applyQuality();
+  else applySettings();
+}
+
+$('setQuality').addEventListener('click', (e) => { const v = e.target.dataset && e.target.dataset.v; if (v) changeSetting('quality', v, true); });
+$('setDyn').addEventListener('click', () => changeSetting('dynamic', !settings.dynamic, true));
+$('setInvert').addEventListener('click', () => changeSetting('invertY', !settings.invertY));
+$('setFps').addEventListener('click', () => changeSetting('fps', !settings.fps));
+$('setSens').addEventListener('input', (e) => changeSetting('sens', +e.target.value));
+$('setFov').addEventListener('input', (e) => changeSetting('fov', +e.target.value));
+$('setVol').addEventListener('input', (e) => changeSetting('volume', +e.target.value));
+
+function openDrawer(id) {
+  for (const d of ['settings', 'controls']) $(d).classList.toggle('hidden', d !== id);
+  if (id === 'settings') syncSettingsUI();
+}
+function closeDrawers() { $('settings').classList.add('hidden'); $('controls').classList.add('hidden'); }
+for (const b of document.querySelectorAll('[data-close]')) b.addEventListener('click', closeDrawers);
+$('settingsBtn').addEventListener('click', () => openDrawer('settings'));
+$('controlsBtn').addEventListener('click', () => openDrawer('controls'));
+$('pauseSettingsBtn').addEventListener('click', () => openDrawer('settings'));
+$('pauseControlsBtn').addEventListener('click', () => openDrawer('controls'));
+addEventListener('keydown', (e) => { if (e.code === 'Escape' && g.state !== 'playing') closeDrawers(); });
+
+// ---------------------------------------------------------------------------
 // Caricamento modelli Blender
 // ---------------------------------------------------------------------------
 
 async function loadAssets() {
   const loader = new GLTFLoader();
-  const files = ['aegis', 'drone', 'city_kit', 'props'];
+  const files = ['fulgor', 'drone', 'city_kit', 'props'];
   const prog = Object.fromEntries(files.map((f) => [f, 0]));
   const upd = () => {
     const p = files.reduce((s, f) => s + prog[f], 0) / files.length;
     $('loadBar').style.width = (p * 100).toFixed(0) + '%';
   };
-  // La build a file singolo (dist/aegis.html) fornisce i modelli come blob URL.
-  const url = (f) => (window.AEGIS_ASSETS && window.AEGIS_ASSETS[f]) || `assets/models/${f}.glb`;
+  // La build a file singolo (dist/fulgor.html) fornisce i modelli come blob URL.
+  const url = (f) => (window.FULGOR_ASSETS && window.FULGOR_ASSETS[f]) || `assets/models/${f}.glb`;
   const res = await Promise.all(files.map((f) => loader.loadAsync(url(f), (e) => {
     if (e.total) { prog[f] = e.loaded / e.total; upd(); }
   }).then((gl) => { prog[f] = 1; upd(); return gl.scene; })));
@@ -243,6 +325,7 @@ function respawn() {
 }
 
 function start() {
+  closeDrawers();
   sfx.init();
   $('title').classList.add('hidden');
   hud.show(true);
@@ -252,7 +335,7 @@ function start() {
   g.rig.yaw = 0;
   g.rig.pitch = -0.12;
   g.player.yaw = 0;
-  hud.message('AEGIS MK-I ONLINE', 'Spazio per decollare · Shift per il boost', 4);
+  hud.message('FULGOR MK-II ONLINE', 'Spazio per decollare · Shift per il boost', 4);
 }
 
 function pause() {
@@ -268,6 +351,7 @@ function pause() {
 }
 
 function resume() {
+  closeDrawers();
   $('pause').classList.add('hidden');
   g.state = 'playing';
   input.enabled = true;
@@ -332,7 +416,7 @@ function stepGame(dt) {
       p.armor = Math.min(100, p.armor + 30 * dt);
       p.energy = Math.min(100, p.energy + 40 * dt);
       if (p.missiles < 8 && Math.random() < dt * 4) p.missiles++;
-      if (needs && g.repairMsg <= 0) { hud.message('RIPARAZIONE IN CORSO', 'piattaforma della Torre AEGIS', 1.5); g.repairMsg = 3; }
+      if (needs && g.repairMsg <= 0) { hud.message('RIPARAZIONE IN CORSO', 'piattaforma della Torre FULGOR', 1.5); g.repairMsg = 3; }
     }
     g.repairMsg -= dt;
   } else {
@@ -353,11 +437,23 @@ function stepGame(dt) {
 }
 
 let last = performance.now();
+let smoothDt = 1 / 60;
+const fpsMeter = { t: 0, n: 0 };
 const _buf = new THREE.Vector2();
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, Math.max(0.0001, (now - last) / 1000));
+  const raw = Math.min(0.1, Math.max(0.0001, (now - last) / 1000));
   last = now;
+  // passo levigato: assorbe il jitter dei timestamp senza perdere tempo reale
+  smoothDt += (raw - smoothDt) * 0.35;
+  if (Math.abs(raw - smoothDt) > 0.03) smoothDt = raw;
+  const dt = Math.min(0.05, smoothDt);
+  if (g.state === 'playing' || g.state === 'title') dynres.sample(raw * 1000, raw);
+  fpsMeter.t += raw; fpsMeter.n++;
+  if (fpsMeter.t >= 0.5) {
+    if (settings.fps) $('fps').textContent = `${Math.round(fpsMeter.n / fpsMeter.t)} FPS · ${(renderer.getPixelRatio()).toFixed(2)}x`;
+    fpsMeter.t = 0; fpsMeter.n = 0;
+  }
   if (g.state === 'loading') return;
   if (g.state === 'title') stepTitle(dt);
   else if (g.state === 'playing' || g.state === 'dead') stepGame(dt);
@@ -376,6 +472,8 @@ function frame(now) {
 // ---------------------------------------------------------------------------
 
 (async function boot() {
+  syncSettingsUI();
+  applyQuality();
   if (KEYART) {
     $('title').classList.add('keyart');
     $('title').style.backgroundImage = `linear-gradient(90deg, rgba(0,6,12,0.92) 0%, rgba(0,6,12,0.6) 40%, transparent 65%), url("${KEYART}")`;
@@ -397,7 +495,9 @@ function frame(now) {
     g.state = 'title';
     $('loadTxt').textContent = 'Pronto. Città caricata.';
     $('startBtn').disabled = false;
-    window.__aegis = g;
+    $('loadWrap').classList.add('done');
+    applySettings();
+    window.__fulgor = window.__aegis = g;
     g.bloom = bloom;
     // simulazione a passo fisso senza rendering (usata dai test automatici)
     g.simulate = (seconds, dt = 1 / 30) => {

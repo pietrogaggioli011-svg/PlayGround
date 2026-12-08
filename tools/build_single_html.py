@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Crea dist/aegis.html: il gioco intero in UN solo file HTML.
+"""Crea dist/fulgor.html: il gioco intero in UN solo file HTML.
 
 Incorpora moduli JS (gioco + three.js), CSS e modelli .glb (base64).
 Al caricamento uno script classico trasforma ogni modulo in un blob URL,
 inserisce una import map che punta ai blob e avvia main.js, quindi il file
 si apre anche con doppio clic (file://) senza server.
 
-Uso:  python3 tools/build_single_html.py [--out dist/aegis.html]
+Uso:  python3 tools/build_single_html.py [--out dist/fulgor.html]
 """
 import argparse
 import base64
@@ -16,7 +16,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MODELS = ['aegis', 'drone', 'city_kit', 'props']
+MODELS = ['fulgor', 'drone', 'city_kit', 'props']
 
 # import/export ... from '<spec>'  e  import '<spec>'
 SPEC_RE = re.compile(r"""(\bfrom\s*|\bimport\s*)(['"])([^'"\n]+)\2""")
@@ -75,7 +75,7 @@ def js_string(text):
 
 BOOT = r"""
 (function () {
-  var M = window.__AEGIS_MODULES, A = window.__AEGIS_GLB;
+  var M = window.__FULGOR_MODULES, A = window.__FULGOR_GLB;
   var imports = {};
   Object.keys(M).forEach(function (k) {
     imports[k] = URL.createObjectURL(new Blob([M[k]], { type: 'text/javascript' }));
@@ -86,8 +86,8 @@ BOOT = r"""
     for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
     assets[k] = URL.createObjectURL(new Blob([u8], { type: 'model/gltf-binary' }));
   });
-  window.AEGIS_ASSETS = assets;
-  delete window.__AEGIS_MODULES; delete window.__AEGIS_GLB;
+  window.FULGOR_ASSETS = assets;
+  delete window.__FULGOR_MODULES; delete window.__FULGOR_GLB;
   var map = document.createElement('script');
   map.type = 'importmap';
   map.textContent = JSON.stringify({ imports: imports });
@@ -112,9 +112,9 @@ def build(out_path):
     html, n = re.subn(r'<script type="importmap">.*?</script>\n', '', html, flags=re.S)
     assert n == 1, 'import map non trovata'
 
-    parts = ['<script>\nwindow.__AEGIS_MODULES = {\n']
+    parts = ['<script>\nwindow.__FULGOR_MODULES = {\n']
     parts += [f'{js_string(key_for(p))}: {js_string(src)},\n' for p, src in sorted(mods.items())]
-    parts.append('};\nwindow.__AEGIS_GLB = {\n')
+    parts.append('};\nwindow.__FULGOR_GLB = {\n')
     for name in MODELS:
         b64 = base64.b64encode((ROOT / f'assets/models/{name}.glb').read_bytes()).decode('ascii')
         parts.append(f'"{name}": "{b64}",\n')
@@ -131,5 +131,5 @@ def build(out_path):
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
-    ap.add_argument('--out', default=str(ROOT / 'dist/aegis.html'))
+    ap.add_argument('--out', default=str(ROOT / 'dist/fulgor.html'))
     build(Path(ap.parse_args().out).resolve())

@@ -3,6 +3,14 @@ export class Sfx {
   constructor() {
     this.ctx = null;
     this.muted = false;
+    this.volume = 0.8;   // 0..1, dalle impostazioni
+  }
+
+  get level() { return this.muted ? 0 : 0.7 * this.volume; }
+
+  setVolume(v) {
+    this.volume = v;
+    if (this.master) this.master.gain.setTargetAtTime(this.level, this.ctx.currentTime, 0.05);
   }
 
   init() {
@@ -11,7 +19,7 @@ export class Sfx {
     if (!AC) return;
     const ctx = (this.ctx = new AC());
     this.master = ctx.createGain();
-    this.master.gain.value = 0.55;
+    this.master.gain.value = this.level;
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -16;
     comp.ratio.value = 6;
@@ -81,7 +89,7 @@ export class Sfx {
 
   toggleMute() {
     this.muted = !this.muted;
-    if (this.master) this.master.gain.setTargetAtTime(this.muted ? 0 : 0.55, this.ctx.currentTime, 0.05);
+    if (this.master) this.master.gain.setTargetAtTime(this.level, this.ctx.currentTime, 0.05);
     return this.muted;
   }
 

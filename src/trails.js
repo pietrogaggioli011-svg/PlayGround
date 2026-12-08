@@ -91,7 +91,11 @@ export class Ribbon {
       if (sl > 1e-6) _s.multiplyScalar(w / sl); else _s.set(0, 0, 0);
       pos[k * 6] = P.x + _s.x; pos[k * 6 + 1] = P.y + _s.y; pos[k * 6 + 2] = P.z + _s.z;
       pos[k * 6 + 3] = P.x - _s.x; pos[k * 6 + 4] = P.y - _s.y; pos[k * 6 + 5] = P.z - _s.z;
-      const a = this.opacity * strength * fadeAge * taper * Math.min(1, k / 2 + 0.3);
+      // dissolvenza vicino alla camera e quando il nastro è visto di taglio (niente "fasci" a schermo intero)
+      const cl = _c.length() || 1, tl = _t.length() || 1;
+      const near = Math.min(1, Math.max(0, (cl - 2.5) / 7));
+      const along = Math.abs(_t.dot(_c)) / (tl * cl);
+      const a = this.opacity * strength * fadeAge * taper * Math.min(1, k / 2 + 0.3) * near * near * (1 - along ** 8);
       alpha[k * 2] = alpha[k * 2 + 1] = a;
     }
     this.geo.setDrawRange(0, (len - 1) * 6);

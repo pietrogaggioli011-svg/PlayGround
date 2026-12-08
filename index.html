@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AEGIS: Cielo d'Acciaio</title>
+<title>FULGOR — Guardiano dei Cieli</title>
 <link rel="stylesheet" href="src/style.css">
 <script type="importmap">
 {
@@ -56,6 +56,7 @@
 
   <div id="message"></div>
   <div id="hint">[H] comandi</div>
+  <div id="fps" class="hidden"></div>
   <div id="help" class="panel hidden">
     <div class="ptitle">COMANDI</div>
     <table>
@@ -64,6 +65,7 @@
       <tr><td>Spazio</td><td>decolla / sali</td></tr>
       <tr><td>C / Ctrl</td><td>scendi / atterra</td></tr>
       <tr><td>Shift</td><td>volo ad alta velocità (boost)</td></tr>
+      <tr><td>A A / D D</td><td>doppio tocco: schivata a vite</td></tr>
       <tr><td>Click sinistro</td><td>repulsori</td></tr>
       <tr><td>Click destro / F</td><td>micro-missili a ricerca</td></tr>
       <tr><td>Q (tieni)</td><td>raggio pettorale</td></tr>
@@ -77,28 +79,78 @@
 
 <!-- Schermata titolo -->
 <div id="title" class="screen">
+  <div class="scan"></div>
   <div class="title-panel">
-    <div class="logo">AEGIS</div>
-    <div class="subtitle">CIELO D'ACCIAIO</div>
-    <p class="tag">Indossa l'armatura Mk-I, difendi Nova Porto dagli sciami di droni<br>e domina i cieli di un'intera città aperta.</p>
-    <div id="loading"><div id="loadBar"></div></div>
-    <div id="loadTxt">Caricamento modelli Blender…</div>
-    <button id="startBtn" class="btn" disabled>INIZIA</button>
-    <div class="controls">
-      <div><b>WASD</b> muoviti</div><div><b>Spazio / C</b> sali / scendi</div>
-      <div><b>Shift</b> boost di volo</div><div><b>Click sx</b> repulsori</div>
-      <div><b>Click dx / F</b> missili</div><div><b>Q</b> raggio pettorale</div>
+    <div class="brand">
+      <div class="eyebrow">NOVA PORTO · PROTOCOLLO DI DIFESA</div>
+      <div class="logo" data-text="FULGOR">FULGOR</div>
+      <div class="subtitle">GUARDIANO DEI CIELI</div>
     </div>
-    <div class="credits">Modelli 3D generati con Blender · Motore three.js</div>
+    <p class="tag">Indossa l'armatura Mk-II, difendi Nova Porto dagli sciami di droni e domina i cieli di una città aperta: fiume, porto, grattacieli e città vecchia.</p>
+    <div id="loadWrap">
+      <div id="loading"><div id="loadBar"></div></div>
+      <div id="loadTxt">Caricamento modelli Blender…</div>
+    </div>
+    <nav class="menu" id="mainMenu">
+      <button id="startBtn" class="mi primary" disabled><i>01</i><b>GIOCA</b><em>decolla dalla Torre</em></button>
+      <button id="settingsBtn" class="mi"><i>02</i><b>IMPOSTAZIONI</b><em>grafica · controlli · audio</em></button>
+      <button id="controlsBtn" class="mi"><i>03</i><b>COMANDI</b><em>tasti e manovre</em></button>
+    </nav>
   </div>
+  <div class="title-foot">Modelli 3D procedurali in Blender · Motore three.js</div>
+</div>
+
+<!-- Impostazioni (dal titolo o dalla pausa) -->
+<div id="settings" class="drawer hidden">
+  <div class="drawer-head"><span class="ptitle">IMPOSTAZIONI</span><button class="x" data-close>✕</button></div>
+  <div class="field">
+    <label>Qualità grafica</label>
+    <div class="seg" id="setQuality">
+      <button data-v="bassa">Bassa</button><button data-v="media">Media</button><button data-v="alta">Alta</button><button data-v="ultra">Ultra</button>
+    </div>
+    <small id="qualityHint"></small>
+  </div>
+  <div class="field row"><label>Risoluzione dinamica</label><button class="tog" id="setDyn"></button></div>
+  <div class="field"><label>Sensibilità mouse <output id="sensOut"></output></label><input type="range" id="setSens" min="0.3" max="2.5" step="0.05"></div>
+  <div class="field"><label>Campo visivo <output id="fovOut"></output></label><input type="range" id="setFov" min="55" max="100" step="1"></div>
+  <div class="field row"><label>Inverti asse Y</label><button class="tog" id="setInvert"></button></div>
+  <div class="field"><label>Volume <output id="volOut"></output></label><input type="range" id="setVol" min="0" max="1" step="0.05"></div>
+  <div class="field row"><label>Mostra FPS</label><button class="tog" id="setFps"></button></div>
+  <button class="btn small" data-close>INDIETRO</button>
+</div>
+
+<!-- Comandi -->
+<div id="controls" class="drawer hidden">
+  <div class="drawer-head"><span class="ptitle">COMANDI</span><button class="x" data-close>✕</button></div>
+      <div class="keys">
+        <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>muoviti / vola</span></div>
+        <div><kbd>Mouse</kbd><span>guarda e mira</span></div>
+        <div><kbd>Spazio</kbd><span>decolla · sali</span></div>
+        <div><kbd>C</kbd><kbd>Ctrl</kbd><span>scendi · atterra</span></div>
+        <div><kbd>Shift</kbd><span>boost supersonico</span></div>
+        <div><kbd>A A</kbd><kbd>D D</kbd><span>doppio tocco: schivata a vite</span></div>
+        <div><kbd>Click sx</kbd><span>repulsori</span></div>
+        <div><kbd>Click dx</kbd><kbd>F</kbd><span>micro-missili a ricerca</span></div>
+        <div><kbd>Q</kbd><span>tieni premuto: raggio pettorale</span></div>
+        <div><kbd>Rotellina</kbd><span>distanza camera</span></div>
+        <div><kbd>H</kbd><span>comandi in gioco</span></div>
+        <div><kbd>M</kbd><span>audio on/off</span></div>
+        <div><kbd>Esc</kbd><span>pausa</span></div>
+      </div>
+  <p class="tip">Atterra sulla piattaforma della Torre FULGOR per riparare l'armatura e ricaricare i missili.</p>
+  <button class="btn small" data-close>INDIETRO</button>
 </div>
 
 <!-- Pausa -->
 <div id="pause" class="screen hidden">
   <div class="center-box">
     <div class="logo small">PAUSA</div>
-    <button id="resumeBtn" class="btn">RIPRENDI</button>
     <div class="pause-stats" id="pauseStats"></div>
+    <nav class="menu center">
+      <button id="resumeBtn" class="mi primary"><b>RIPRENDI</b></button>
+      <button id="pauseSettingsBtn" class="mi"><b>IMPOSTAZIONI</b></button>
+      <button id="pauseControlsBtn" class="mi"><b>COMANDI</b></button>
+    </nav>
   </div>
 </div>
 
@@ -106,7 +158,7 @@
 <div id="dead" class="screen hidden">
   <div class="center-box">
     <div class="logo small red">ARMATURA DISTRUTTA</div>
-    <p>I sistemi di emergenza ti riporteranno alla Torre AEGIS.</p>
+    <p>I sistemi di emergenza ti riporteranno alla Torre FULGOR.</p>
     <button id="respawnBtn" class="btn">RIENTRA IN AZIONE</button>
   </div>
 </div>

@@ -19,10 +19,10 @@
 
 ---
 
-## AEGIS: Cielo d'Acciaio
+## FULGOR — Guardiano dei Cieli
 
 Gioco open world 3D nel browser in stile "eroe in armatura volante": indossi l'armatura
-**AEGIS Mk-I**, decolli dalla piattaforma della Torre AEGIS e difendi la città di
+**FULGOR Mk-II**, decolli dalla piattaforma della Torre FULGOR e difendi la città di
 **Nova Porto** dagli sciami di droni. Personaggio, città e nemici sono originali.
 
 ### Come si gioca
@@ -33,9 +33,9 @@ Apri `index.html` da un server statico, per esempio:
 python3 -m http.server 8000
 ```
 
-poi vai su <http://localhost:8000> e premi **INIZIA**.
+poi vai su <http://localhost:8000> e scegli **GIOCA**.
 
-**Versione a file singolo:** `dist/aegis.html` contiene tutto (codice, three.js, modelli 3D)
+**Versione a file singolo:** `dist/fulgor.html` contiene tutto (codice, three.js, modelli 3D)
 in un unico file HTML: basta scaricarlo e aprirlo con un doppio clic, senza server.
 Dopo aver modificato il codice o i modelli rigeneralo con:
 
@@ -49,7 +49,8 @@ python3 tools/build_single_html.py
 | W A S D | muoviti (a terra cammini, in aria voli in hover) |
 | Spazio | decolla / sali |
 | C oppure Ctrl | scendi / atterra (anche sui tetti) |
-| Shift | boost di volo ad alta velocità (consuma energia); a terra corri |
+| Shift | boost supersonico (consuma energia); a terra corri |
+| A A / D D (doppio tocco) | schivata a vite laterale |
 | Click sinistro | repulsori dai palmi (alternati destra/sinistra) |
 | Click destro oppure F | micro-missili a ricerca sui bersagli agganciati (fino a 4) |
 | Q (tieni premuto) | raggio pettorale |
@@ -57,16 +58,37 @@ python3 tools/build_single_html.py
 | Frecce | ruota la camera senza mouse |
 | H | comandi · M audio · Esc pausa |
 
+### Menu e impostazioni
+
+Dal titolo (o dalla pausa) si aprono **Impostazioni** e **Comandi**. Le impostazioni restano salvate nel browser:
+
+- **Qualità grafica** Bassa / Media / Alta / Ultra: risoluzione, ombre, bagliore e antialiasing.
+- **Risoluzione dinamica**: se i frame rallentano abbassa la risoluzione e la rialza quando c'è margine.
+- Sensibilità del mouse, campo visivo, asse Y invertito, volume e contatore FPS.
+
 ### Cosa c'è nel mondo
 
-- **Città aperta** di circa 2 km su un'isola, con grattacieli, torri rotonde e torsioni, quartieri residenziali, parchi,
-  strade con strisce pedonali, oceano e montagne innevate. Puoi atterrare su qualsiasi tetto.
+- **Nova Porto**, città circolare di oltre 2 km attraversata da un **fiume** con argini, lungofiume verde e 13 ponti.
+  Al centro la Torre FULGOR in una piazza, attorno anelli e viali radiali. Ci sono un **centro** di grattacieli,
+  un **quartiere degli affari**, una fascia di palazzi medi e quartieri residenziali con giardini. A nord-ovest c'è la **città vecchia**
+  con vicoli in porfido e case con tetti in coppi. Un **parco** ha un laghetto, e a sud il **porto** si apre su una baia
+  con moli, gru, container e magazzini. Attorno ci sono colline, montagne innevate e il mare. Puoi atterrare su qualsiasi tetto.
 - **Ondate di droni** sempre più numerose, con droni corazzati dalla seconda ondata in poi.
 - **24 nuclei energetici** sparsi su tetti, parchi e colline: ricaricano energia e armatura.
-- **Corsa ad anelli** tra le strade della città, con cronometro e record salvato nel browser.
-- **Piattaforma della Torre AEGIS**: atterraci sopra per riparare l'armatura e ricaricare i missili.
-- Bang sonico oltre i 380 km/h, atterraggio da supereroe, ombre dinamiche, bloom, radar, bussola e HUD da visore.
+- **Corsa ad anelli** che parte dalla torre, scende tra i grattacieli e risale il fiume, con cronometro e record.
+- **Piattaforma della Torre FULGOR**: atterraci sopra per riparare l'armatura e ricaricare i missili.
+- Animazioni a molle smorzate per ogni articolazione: decollo accovacciato, inclinazione in virata, posa orizzontale
+  nel boost, schivata a vite, frenata, atterraggio da supereroe, ali estensibili e scie di vapore ed energia.
+- Bang sonico oltre i 380 km/h, ombre dinamiche, bloom, radar, bussola e HUD da visore.
 - Effetti sonori sintetizzati in tempo reale (WebAudio), senza file audio.
+
+### Prestazioni
+
+- Gli edifici, gli alberi e i lampioni (circa 6000 istanze) sono raggruppati in una `BatchedMesh` per materiale:
+  17 chiamate di disegno per tutta la città, con culling per singola istanza anche nel passaggio delle ombre.
+- Ogni giunto dell'armatura è un'unica mesh con un materiale "uber" (colore e PBR per vertice).
+- I nuclei energetici sono istanziati, l'HUD tocca il DOM solo quando un valore cambia e il radar si ridisegna a 24 Hz.
+- Passo temporale levigato e risoluzione dinamica per un'andatura costante.
 
 ### Modelli 3D con Blender
 
@@ -75,9 +97,9 @@ Tutti i modelli sono generati proceduralmente con l'API Python di Blender dallo 
 
 | File | Contenuto |
 | --- | --- |
-| `aegis.glb` | armatura del protagonista con articolazioni separate (spalle, gomiti, polsi, anche, ginocchia, caviglie) e punti FX per propulsori di piedi, palmi, zaino e petto: il gioco le anima proceduralmente |
+| `fulgor.glb` | armatura del protagonista modellata con sezioni a superellisse e piastre, vernice con clearcoat, articolazioni separate (bacino, spalle, gomiti, polsi, anche, ginocchia, caviglie, ali) e punti FX per propulsori di piedi, palmi, zaino e petto: il gioco le anima proceduralmente |
 | `drone.glb` | drone nemico con 4 rotori indipendenti e bocche da fuoco |
-| `city_kit.glb` | 9 edifici modulari, la Torre AEGIS con piattaforma di atterraggio, alberi; texture delle facciate (finestre illuminate) generate nello script; collisori `COL_*` letti dal motore |
+| `city_kit.glb` | edifici modulari (vetro, uffici, residenze, case della città vecchia, magazzini), la Torre FULGOR con piattaforma di atterraggio, gru, container, lampioni e alberi; texture delle facciate generate nello script; collisori `COL_*` letti dal motore |
 | `props.glb` | nucleo energetico e anello da corsa |
 
 Per rigenerarli dopo una modifica allo script:
@@ -115,9 +137,13 @@ la schermata del titolo mostra la scena 3D dal vivo.
 
 ```
 index.html            HUD, schermate e import map
-src/main.js           avvio, ciclo di gioco, mira, armi, stati (titolo, pausa, sconfitta)
-src/world.js          cielo, terreno, oceano, città istanziata dal kit Blender, collisioni e raycast
-src/player.js         armatura: volo, camminata, animazione delle articolazioni, propulsori, camera
+src/main.js           avvio, ciclo di gioco, mira, armi, menu e stati (titolo, pausa, sconfitta)
+src/settings.js       impostazioni salvate, preset di qualità, risoluzione dinamica
+src/city.js           pianta della città: fiume, quartieri, strade, lotti, ponti, moli, alberi
+src/world.js          cielo, terreno, acqua, geometria della città, BatchedMesh, collisioni e raycast
+src/player.js         armatura: volo, camminata, animazioni a molle, propulsori, camera
+src/merge.js          fusione delle mesh dei giunti con il materiale "uber"
+src/trails.js         scie a nastro (vapore ed energia)
 src/weapons.js        repulsori, micro-missili, raggio pettorale, proiettili nemici
 src/enemies.js        IA dei droni e ondate
 src/missions.js       nuclei energetici e corsa ad anelli
@@ -126,6 +152,6 @@ src/particles.js      esplosioni, scintille, fumo, scie
 src/audio.js          effetti sonori sintetizzati
 blender/              script Blender e texture generate
 vendor/three/         three.js r187 (licenza MIT)
-tools/                build_single_html.py: crea dist/aegis.html
-dist/aegis.html       il gioco intero in un solo file HTML
+tools/                build_single_html.py: crea dist/fulgor.html
+dist/fulgor.html      il gioco intero in un solo file HTML
 ```

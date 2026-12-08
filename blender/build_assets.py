@@ -1,5 +1,5 @@
 """
-AEGIS: Cielo d'Acciaio - generatore procedurale degli asset 3D (Blender).
+FULGOR: Guardiano dei Cieli - generatore procedurale degli asset 3D (Blender).
 
 Costruisce tutti i modelli del gioco con l'API Python di Blender (bpy) e li
 esporta in glTF binario (.glb) dentro assets/models/.
@@ -11,7 +11,7 @@ Uso con il modulo bpy (pip install bpy):
     python blender/build_assets.py --out assets/models [--preview DIR]
 
 Modelli prodotti:
-    aegis.glb     armatura del protagonista, a nodi articolati (spalle, gomiti,
+    fulgor.glb    armatura del protagonista, a nodi articolati (spalle, gomiti,
                   polsi, anche, ginocchia, caviglie) + empties FX_* per i propulsori
     drone.glb     drone nemico con 4 rotori separati (Rotor_0..3) e bocche da fuoco
     city_kit.glb  edifici modulari (Bldg_*), torre quartier generale (HQ), alberi,
@@ -341,7 +341,7 @@ def export_glb(path, texcoords=True):
 
 
 # ---------------------------------------------------------------------------
-# Armatura AEGIS Mk-I
+# Armatura FULGOR Mk-II
 # ---------------------------------------------------------------------------
 
 def suit_materials():
@@ -554,9 +554,9 @@ def build_suit():
         boot = b.build(f"Boot_{side}", shin, location=(0, 0, -0.40), bevel=BV)
         empty(f"FX_Boot_{side}", boot, (0, -0.02, -0.12))
 
-    export_glb(os.path.join(OUT_DIR, "aegis.glb"), texcoords=False)
+    export_glb(os.path.join(OUT_DIR, "fulgor.glb"), texcoords=False)
     if PREVIEW_DIR:
-        preview("aegis", target=(0, 0, 0.0), dist=4.2, height=0.6, size=(700, 900))
+        preview("fulgor", target=(0, 0, 0.0), dist=4.2, height=0.6, size=(700, 900))
 
 
 # ---------------------------------------------------------------------------

@@ -18,6 +18,9 @@ export class HUD {
     this.hitTimer = 0;
     this.dmgTimer = 0;
     this.pipsN = -1;
+    this.cache = new Map();
+    this.slowT = 0;
+    this.radarT = 0;
     for (let i = 0; i < 8; i++) this.el.pips.appendChild(document.createElement('i'));
     // bussola
     const names = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SO', 270: 'O', 315: 'NO' };
@@ -41,52 +44,68 @@ export class HUD {
   hitmarker() { this.hitTimer = 0.18; }
   hurt() { this.dmgTimer = 0.5; }
 
+  // scrive nel DOM solo se il valore è cambiato (niente ricalcoli di layout inutili)
+  set(el, key, v) {
+    const k = el.id + key;
+    if (this.cache.get(k) === v) return;
+    this.cache.set(k, v);
+    if (key === 'text') el.textContent = v;
+    else if (key === 'html') el.innerHTML = v;
+    else el.style[key] = v;
+  }
+
   update(dt, g) {
     const { player, rig, enemies, missions, camera } = g;
     const e = this.el;
     const arm = Math.round(player.armor), en = Math.round(player.energy);
-    e.armorBar.style.width = arm + '%';
+    this.set(e.armorBar, 'width', arm + '%');
     e.armorBar.classList.toggle('low', arm < 30);
-    e.armorTxt.textContent = arm;
-    e.energyBar.style.width = en + '%';
-    e.energyTxt.textContent = en;
+    this.set(e.armorTxt, 'text', arm);
+    this.set(e.energyBar, 'width', en + '%');
+    this.set(e.energyTxt, 'text', en);
     if (this.pipsN !== player.missiles) {
       this.pipsN = player.missiles;
       [...e.pips.children].forEach((p, i) => p.classList.toggle('on', i < player.missiles));
     }
-    e.speed.textContent = Math.round(player.speed * 3.6);
-    e.alt.textContent = Math.max(0, Math.round(player.pos.y - 1));
-    e.mode.textContent = player.mode === 'ground' ? (player.landTimer > 0 ? 'ATTERRAGGIO' : 'A TERRA')
-      : player.boosting ? (player.supersonic ? 'BOOST · SUPERSONICO' : 'BOOST') : 'HOVER';
-    e.score.textContent = g.score.toLocaleString('it-IT');
+    this.set(e.speed, 'text', Math.round(player.speed * 3.6));
+    this.set(e.alt, 'text', Math.max(0, Math.round(player.pos.y - 1)));
+    this.set(e.mode, 'text', player.mode === 'ground' ? (player.landTimer > 0 ? 'ATTERRAGGIO' : 'A TERRA')
+      : player.boosting ? (player.supersonic ? 'BOOST · SUPERSONICO' : 'BOOST') : 'HOVER');
 
-    const alive = enemies.list.length;
-    e.wave.innerHTML = alive > 0 ? `▸ Ondata ${enemies.wave}: abbatti i droni <b>(${alive})</b>`
-      : `▸ Ondata ${enemies.wave + 1} in arrivo… <b>${Math.max(0, Math.ceil(enemies.waveTimer))}s</b>`;
-    const cores = `${missions.coresTaken}/${missions.cores.length}`;
-    e.cores.innerHTML = `▸ Nuclei energetici: <b>${cores}</b>`;
-    e.cores.classList.toggle('done', missions.coresTaken === missions.cores.length);
-    const r = missions.race;
-    const best = r.best ? ` · record ${r.best.toFixed(1)}s` : '';
-    e.race.innerHTML = r.state === 'running'
-      ? `▸ Corsa: anello <b>${r.idx + 1}/${missions.rings.length}</b> · <b>${r.time.toFixed(1)}s</b>${best}`
-      : `▸ Corsa ad anelli: vola nell'anello d'oro${best}`;
+    // obiettivi: 5 volte al secondo bastano
+    this.slowT -= dt;
+    if (this.slowT <= 0) {
+      this.slowT = 0.2;
+      this.set(e.score, 'text', g.score.toLocaleString('it-IT'));
+      const alive = enemies.list.length;
+      this.set(e.wave, 'html', alive > 0 ? `▸ Ondata ${enemies.wave}: abbatti i droni <b>(${alive})</b>`
+        : `▸ Ondata ${enemies.wave + 1} in arrivo… <b>${Math.max(0, Math.ceil(enemies.waveTimer))}s</b>`);
+      this.set(e.cores, 'html', `▸ Nuclei energetici: <b>${missions.coresTaken}/${missions.cores.length}</b>`);
+      e.cores.classList.toggle('done', missions.coresTaken === missions.cores.length);
+      const r = missions.race;
+      const best = r.best ? ` · record ${r.best.toFixed(1)}s` : '';
+      this.set(e.race, 'html', r.state === 'running'
+        ? `▸ Corsa: anello <b>${r.idx + 1}/${missions.rings.length}</b> · <b>${r.time.toFixed(1)}s</b>${best}`
+        : `▸ Corsa ad anelli: vola nell'anello d'oro${best}`);
+    }
 
     // messaggi, hitmarker, danni
     if (this.msgTimer > 0) { this.msgTimer -= dt; if (this.msgTimer <= 0) e.msg.style.opacity = 0; }
     this.hitTimer -= dt;
-    e.hit.style.opacity = this.hitTimer > 0 ? 1 : 0;
+    this.set(e.hit, 'opacity', this.hitTimer > 0 ? '1' : '0');
     this.dmgTimer = Math.max(0, this.dmgTimer - dt);
-    e.damage.style.opacity = Math.max(this.dmgTimer * 1.6, player.armor < 25 ? 0.35 + 0.15 * Math.sin(performance.now() / 150) : 0);
-    e.speedlines.style.opacity = Math.max(0, Math.min(0.9, (player.speed - 45) / 80));
+    const dmg = Math.max(this.dmgTimer * 1.6, player.armor < 25 ? 0.35 + 0.15 * Math.sin(performance.now() / 150) : 0);
+    this.set(e.damage, 'opacity', dmg.toFixed(2));
+    this.set(e.speedlines, 'opacity', Math.max(0, Math.min(0.9, (player.speed - 45) / 80)).toFixed(2));
     e.cross.classList.toggle('enemy', !!g.aimDrone);
 
     // bussola (rotta in gradi, 0 = nord = -Z)
     const heading = ((-rig.yaw * 180 / Math.PI) % 360 + 360) % 360;
-    e.compass.style.transform = `translateX(${180 - 15 - ((heading + 360) / 15) * 30}px)`;
+    this.set(e.compass, 'transform', `translateX(${(180 - 15 - ((heading + 360) / 15) * 30).toFixed(1)}px)`);
 
     this._locks(g, camera);
-    this._radar(player, rig, enemies, missions);
+    this.radarT -= dt;
+    if (this.radarT <= 0) { this.radarT = 1 / 24; this._radar(player, rig, enemies, missions); }
   }
 
   _locks(g, camera) {
@@ -146,7 +165,7 @@ export class HUD {
       if (l > R) { if (!clampEdge) return null; sx *= R / l; sy *= R / l; }
       return [C + sx, C + sy, l > R];
     };
-    // torre AEGIS
+    // torre FULGOR
     const hq = plot(0, 0, true);
     c.fillStyle = '#e8fbff';
     c.fillRect(hq[0] - 3, hq[1] - 3, 6, 6);

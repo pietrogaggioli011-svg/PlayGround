@@ -4,6 +4,13 @@ import { terrainHeight, mulberry32, CITY_R } from './world.js';
 const Z = new THREE.Vector3(0, 0, 1);
 const _v = new THREE.Vector3();
 const _c = new THREE.Vector3();
+const _p = new THREE.Vector3();
+const _s = new THREE.Vector3();
+const _up = new THREE.Vector3(0, 1, 0);
+const _q = new THREE.Quaternion();
+const _m = new THREE.Matrix4();
+const _m2 = new THREE.Matrix4();
+const _m3 = new THREE.Matrix4();
 
 // percorso della corsa ad anelli: incroci della griglia stradale (x,z) + quota
 const RACE_PATH = [
@@ -38,15 +45,23 @@ export class Missions {
     const beamGeo = new THREE.CylinderGeometry(0.35, 0.35, 70, 8, 1, true).translate(0, 35, 0);
     const beamMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.2, 0.9, 1.0), transparent: true, opacity: 0.22,
       blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
-    this.cores = spots.map((p) => {
-      const obj = coreT.clone(true);
-      obj.position.copy(p);
-      obj.scale.setScalar(1.4);
-      const beam = new THREE.Mesh(beamGeo, beamMat);
-      beam.position.copy(p);
-      scene.add(obj, beam);
-      return { obj, beam, pos: p, taken: false, ring: obj.getObjectByName('CoreRing') };
-    });
+    // nuclei istanziati: tre chiamate di disegno per tutti (cristallo, anello, raggio)
+    const crystal = coreT.getObjectByName('CoreCrystal'), ringM = coreT.getObjectByName('CoreRing');
+    const N = spots.length;
+    this.coreMeshes = {
+      crystal: new THREE.InstancedMesh(crystal.geometry, crystal.material, N),
+      ring: new THREE.InstancedMesh(ringM.geometry, ringM.material, N),
+      beam: new THREE.InstancedMesh(beamGeo, beamMat, N),
+    };
+    this.coreLocal = { crystal: crystal.matrix.clone(), ring: ringM.matrix.clone() };
+    for (const m of Object.values(this.coreMeshes)) {
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      m.frustumCulled = false;
+      scene.add(m);
+    }
+    this.coreMeshes.crystal.castShadow = true;
+    this.cores = spots.map((p, i) => ({ pos: p, taken: false, i, spin: i * 0.7, ringSpin: i * 1.3 }));
+    this._updateCores(0, 0);
     this.coresTaken = 0;
 
     // --- corsa ad anelli ---
@@ -73,7 +88,7 @@ export class Missions {
       scene.add(obj);
       return { obj, pos, dir };
     });
-    this.race = { state: 'idle', idx: 0, time: 0, best: Number(localStorage.getItem('aegis_best_race')) || 0 };
+    this.race = { state: 'idle', idx: 0, time: 0, best: Number(localStorage.getItem('fulgor_best_race') || localStorage.getItem('aegis_best_race')) || 0 };
     this._showRings();
     this.prevPos = new THREE.Vector3();
     this.first = true;
@@ -96,18 +111,35 @@ export class Missions {
     return this.rings[r.state === 'idle' ? 0 : r.idx];
   }
 
+  _updateCores(dt, t) {
+    const M = this.coreMeshes;
+    for (const c of this.cores) {
+      if (c.taken) {
+        _m.makeScale(0, 0, 0);
+        M.crystal.setMatrixAt(c.i, _m); M.ring.setMatrixAt(c.i, _m); M.beam.setMatrixAt(c.i, _m);
+        continue;
+      }
+      c.spin += dt * 1.6;
+      c.ringSpin += dt * 2.2;
+      _p.set(c.pos.x, c.pos.y + Math.sin(t * 2 + c.pos.x) * 0.3, c.pos.z);
+      _q.setFromAxisAngle(_up, c.spin);
+      _m.compose(_p, _q, _s.setScalar(1.4));
+      M.crystal.setMatrixAt(c.i, _m2.multiplyMatrices(_m, this.coreLocal.crystal));
+      _m3.makeRotationX(c.ringSpin);
+      M.ring.setMatrixAt(c.i, _m2.multiplyMatrices(_m, _m3).multiply(this.coreLocal.ring));
+      M.beam.setMatrixAt(c.i, _m.makeTranslation(c.pos.x, c.pos.y, c.pos.z));
+    }
+    for (const m of Object.values(M)) m.instanceMatrix.needsUpdate = true;
+  }
+
   update(dt, player, game) {
     const t = performance.now() / 1000;
     // nuclei
     for (const c of this.cores) {
       if (c.taken) continue;
-      c.obj.rotation.y += dt * 1.6;
-      if (c.ring) c.ring.rotation.x += dt * 2.2;
-      c.obj.position.y = c.pos.y + Math.sin(t * 2 + c.pos.x) * 0.3;
       if (c.pos.distanceToSquared(player.pos) < 4.2 * 4.2) {
         c.taken = true;
         this.coresTaken++;
-        this.scene.remove(c.obj, c.beam);
         player.energy = Math.min(100, player.energy + 35);
         player.armor = Math.min(100, player.armor + 15);
         this.particles.ring(c.pos, _v.set(0, 1, 0), [0.6, 2.4, 2.6], 40, 14);
@@ -117,6 +149,7 @@ export class Missions {
         if (this.coresTaken === this.cores.length) game.message('TUTTI I NUCLEI RACCOLTI!', '+2000 punti'), game.addScore(2000);
       }
     }
+    this._updateCores(dt, t);
 
     // anelli
     const r = this.race;
@@ -154,7 +187,7 @@ export class Missions {
       if (r.idx >= this.rings.length) {
         const tm = r.time;
         const rec = !r.best || tm < r.best;
-        if (rec) { r.best = tm; localStorage.setItem('aegis_best_race', tm.toFixed(2)); }
+        if (rec) { r.best = tm; localStorage.setItem('fulgor_best_race', tm.toFixed(2)); }
         const bonus = Math.max(200, Math.round(3000 - tm * 25));
         game.addScore(bonus);
         game.message(rec ? 'NUOVO RECORD!' : 'CORSA COMPLETATA', `${tm.toFixed(2)} s · +${bonus} punti`);

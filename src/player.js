@@ -732,6 +732,7 @@ export class CameraRig {
     this.camPos = camera.position;
     this.pivot = new THREE.Vector3();
     this.pivotInit = false;
+    this.lift = 0.95;
     this.sens = 0.0022;
     this.invertY = false;
     this.baseFov = 70;
@@ -757,11 +758,14 @@ export class CameraRig {
   // 2) posizione della camera (dopo l'aggiornamento del giocatore: niente scatti)
   follow(dt, player) {
     this.t += dt;
-    const wantDist = this.targetDist * (player.boosting ? 1.3 : 1) + Math.min(4, player.speed / 40);
+    const wantDist = this.targetDist * (player.boosting ? 1.12 : 1) + Math.min(2.5, player.speed / 50);
     this.dist += (wantDist - this.dist) * damp(3, dt);
 
     // perno che insegue il giocatore: segue la velocità e assorbe le accelerazioni
-    const target = _v.copy(player.pos).add(_n.set(0, 0.95, 0)).addScaledVector(this.right, 0.8);
+    // in volo veloce il perno sale: l'armatura scende nel terzo inferiore e non copre il mirino
+    const fast = player.mode === 'air' ? clamp(player.speed / 60, 0, 1) : 0;
+    this.lift += (0.95 + 0.85 * fast - this.lift) * damp(2.5, dt);
+    const target = _v.copy(player.pos).add(_n.set(0, this.lift, 0)).addScaledVector(this.right, 0.8);
     if (!this.pivotInit || this.pivot.distanceToSquared(target) > 400) { this.pivot.copy(target); this.pivotInit = true; }
     this.pivot.addScaledVector(player.vel, dt);
     this.pivot.lerp(target, damp(player.boosting ? 7 : 11, dt));
@@ -792,7 +796,7 @@ export class CameraRig {
     this.camRoll += (tRoll - this.camRoll) * damp(3, dt);
     cam.quaternion.setFromEuler(_e.set(this.pitch, this.yaw, this.camRoll, 'YXZ'));
     this.kick = Math.max(0, this.kick - dt * 1.8);
-    const fov = this.baseFov + (player.boosting ? 14 : 0) + Math.min(8, player.speed / 18) + Math.sin(Math.min(1, this.kick) * Math.PI) * 9;
+    const fov = this.baseFov + (player.boosting ? 8 : 0) + Math.min(6, player.speed / 25) + Math.sin(Math.min(1, this.kick) * Math.PI) * 8;
     cam.fov += (fov - cam.fov) * damp(4, dt);
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
