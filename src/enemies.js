@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CITY_R } from './world.js';
 import { segPointDist2, segClosest } from './weapons.js';
+import { mergeNodes, makeUberMaterial } from './merge.js';
 
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
@@ -20,33 +21,23 @@ export class Enemies {
     this.waveTimer = 4;
     this.killed = 0;
 
-    template.traverse((o) => {
-      if (o.isMesh) {
-        o.castShadow = true;
-        if (o.material.name === 'Eye') o.material.emissiveIntensity = 9;
-      }
-    });
+    // droni fusi in poche mesh con un materiale unico (meno draw call)
+    const names = ['DroneBody', 'Rotor_0', 'Rotor_1', 'Rotor_2', 'Rotor_3'];
+    this.uber = makeUberMaterial({ clearcoat: false });
+    this.heavyTemplate = template.clone(true);
+    mergeNodes(template, names, this.uber, { emissive: { Eye: 9 } });
     // variante pesante: piastre rosso scuro
-    this.heavyMats = new Map();
-    template.traverse((o) => {
-      if (o.isMesh && o.material.name === 'Plate' && !this.heavyMats.has(o.material)) {
-        const m = o.material.clone();
-        m.color.set(0x5a0a12);
-        m.emissive = new THREE.Color(0x400008);
-        m.emissiveIntensity = 0.6;
-        this.heavyMats.set(o.material, m);
-      }
+    mergeNodes(this.heavyTemplate, names, this.uber, {
+      emissive: { Eye: 9 },
+      override: { Plate: { color: 0x5a0a12, emissive: 0x400008, emissiveIntensity: 0.6 } },
     });
   }
 
   get alive() { return this.list.filter((d) => d.alive).length; }
 
   spawnDrone(heavy, pos) {
-    const obj = this.template.clone(true);
-    if (heavy) {
-      obj.traverse((o) => { if (o.isMesh && this.heavyMats.has(o.material)) o.material = this.heavyMats.get(o.material); });
-      obj.scale.setScalar(1.9);
-    }
+    const obj = (heavy ? this.heavyTemplate : this.template).clone(true);
+    if (heavy) obj.scale.setScalar(1.9);
     const rotors = [];
     for (let i = 0; i < 4; i++) rotors.push(obj.getObjectByName('Rotor_' + i));
     const guns = [obj.getObjectByName('FX_Gun_L'), obj.getObjectByName('FX_Gun_R')];

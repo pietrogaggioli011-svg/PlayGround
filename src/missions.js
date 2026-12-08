@@ -50,7 +50,7 @@ export class Missions {
     this.coresTaken = 0;
 
     // --- corsa ad anelli ---
-    const pts = RACE_PATH.map(([x, y, z]) => new THREE.Vector3(x, y, z));
+    const pts = (world.racePath || RACE_PATH).map(([x, y, z]) => new THREE.Vector3(x, y, z));
     const rings = [];
     for (let i = 0; i < pts.length; i++) {
       const p = pts[i];

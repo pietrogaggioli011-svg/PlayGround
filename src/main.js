@@ -287,7 +287,7 @@ $('respawnBtn').addEventListener('click', respawn);
 // ---------------------------------------------------------------------------
 
 const idleInput = { down: () => false, hit: () => false, mouse: { dx: 0, dy: 0, wheel: 0 } };
-const titleRig = { yaw: 0, forward: new THREE.Vector3(0, 0, -1), right: new THREE.Vector3(1, 0, 0), aimPoint: null, shake: 0 };
+const titleRig = { yaw: 0, pitch: 0, forward: new THREE.Vector3(0, 0, -1), right: new THREE.Vector3(1, 0, 0), aimPoint: null, shake: 0 };
 let titleAngle = 0.6;
 
 function stepTitle(dt) {
@@ -298,6 +298,9 @@ function stepTitle(dt) {
   const c = _v.copy(g.player.pos).add(_w.set(0, 0.25, 0));
   camera.position.set(c.x + Math.cos(a) * 5.4, c.y + 0.5 + Math.sin(titleAngle * 0.09) * 0.3, c.z + Math.sin(a) * 5.4);
   g.player.yaw = Math.atan2(-(camera.position.x - c.x), -(camera.position.z - c.z)) + 0.35;
+  // lo sguardo vaga lentamente sulla città
+  titleRig.yaw = g.player.yaw + Math.sin(titleAngle * 0.31) * 0.55 - 0.2;
+  titleRig.pitch = 0.08 + Math.sin(titleAngle * 0.23) * 0.12;
   g.player.update(dt, idleInput, titleRig, { message() {} });
   // il bersaglio è spostato a sinistra: l'armatura resta nel terzo destro dello schermo
   const fx = c.x - camera.position.x, fz = c.z - camera.position.z;
@@ -315,10 +318,12 @@ function stepGame(dt) {
   if (input.hit('Escape') && g.state === 'playing') { pause(); return; }
 
   if (g.state === 'playing') {
-    g.rig.update(dt, p, input);
+    // ordine: visuale -> giocatore -> camera -> mira (la camera usa la posizione aggiornata)
+    g.rig.look(dt, input);
+    p.update(dt, input, g.rig, g);
+    g.rig.follow(dt, p);
     computeAim();
     handleWeapons(dt);
-    p.update(dt, input, g.rig, g);
     updateLocks(dt);
     // riparazione sulla piattaforma della torre
     const sp = g.world.spawn;
