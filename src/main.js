@@ -147,6 +147,20 @@ async function loadAssets() {
     const p = files.reduce((s, f) => s + prog[f], 0) / files.length;
     $('loadBar').style.width = (p * 100).toFixed(0) + '%';
   };
+  // Modelli già in memoria (pagine dove il fetch è limitato): si analizzano direttamente,
+  // con le texture caricate da <img> invece che da fetch.
+  const embedded = window.FULGOR_GLB;
+  if (embedded) {
+    loader.register((parser) => {
+      const tl = new THREE.TextureLoader(parser.options.manager);
+      tl.setCrossOrigin(parser.options.crossOrigin);
+      parser.textureLoader = tl;
+      return { name: 'fulgor_img_textures' };
+    });
+    const res = await Promise.all(files.map((f) => loader.parseAsync(embedded[f], '')
+      .then((gl) => { prog[f] = 1; upd(); return gl.scene; })));
+    return { suit: res[0], drone: res[1], cityKit: res[2], props: res[3] };
+  }
   // La build a file singolo (dist/fulgor.html) fornisce i modelli come blob URL.
   const url = (f) => (window.FULGOR_ASSETS && window.FULGOR_ASSETS[f]) || `assets/models/${f}.glb`;
   const res = await Promise.all(files.map((f) => loader.loadAsync(url(f), (e) => {
