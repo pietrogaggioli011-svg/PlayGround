@@ -35,6 +35,14 @@ python3 -m http.server 8000
 
 poi vai su <http://localhost:8000> e premi **INIZIA**.
 
+**Versione a file singolo:** `dist/aegis.html` contiene tutto (codice, three.js, modelli 3D)
+in un unico file HTML: basta scaricarlo e aprirlo con un doppio clic, senza server.
+Dopo aver modificato il codice o i modelli rigeneralo con:
+
+```bash
+python3 tools/build_single_html.py
+```
+
 | Comando | Azione |
 | --- | --- |
 | Mouse | guarda / mira |
@@ -118,4 +126,6 @@ src/particles.js      esplosioni, scintille, fumo, scie
 src/audio.js          effetti sonori sintetizzati
 blender/              script Blender e texture generate
 vendor/three/         three.js r187 (licenza MIT)
+tools/                build_single_html.py: crea dist/aegis.html
+dist/aegis.html       il gioco intero in un solo file HTML
 ```

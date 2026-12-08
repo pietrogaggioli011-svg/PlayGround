@@ -65,7 +65,9 @@ async function loadAssets() {
     const p = files.reduce((s, f) => s + prog[f], 0) / files.length;
     $('loadBar').style.width = (p * 100).toFixed(0) + '%';
   };
-  const res = await Promise.all(files.map((f) => loader.loadAsync(`assets/models/${f}.glb`, (e) => {
+  // La build a file singolo (dist/aegis.html) fornisce i modelli come blob URL.
+  const url = (f) => (window.AEGIS_ASSETS && window.AEGIS_ASSETS[f]) || `assets/models/${f}.glb`;
+  const res = await Promise.all(files.map((f) => loader.loadAsync(url(f), (e) => {
     if (e.total) { prog[f] = e.loaded / e.total; upd(); }
   }).then((gl) => { prog[f] = 1; upd(); return gl.scene; })));
   return { suit: res[0], drone: res[1], cityKit: res[2], props: res[3] };
