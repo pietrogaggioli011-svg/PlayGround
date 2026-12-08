@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AEGIS: Cielo d'Acciaio</title>
+<link rel="stylesheet" href="src/style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three/three.module.js",
+    "three/addons/": "./vendor/three/addons/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="game"></div>
+
+<!-- HUD in stile visore -->
+<div id="hud" class="hidden">
+  <div id="visor"></div>
+  <div id="speedlines"></div>
+  <div id="damage"></div>
+
+  <div id="objectives" class="panel">
+    <div class="ptitle">OBIETTIVI</div>
+    <div id="objWave"></div>
+    <div id="objCores"></div>
+    <div id="objRace"></div>
+  </div>
+
+  <div id="scoreBox" class="panel">
+    <div class="ptitle">PUNTI</div>
+    <div id="score">0</div>
+  </div>
+
+  <canvas id="radar" width="200" height="200"></canvas>
+
+  <div id="crosshair"><div class="ch-dot"></div><div class="ch-ring"></div></div>
+  <div id="hitmarker"></div>
+  <div id="locks"></div>
+  <div id="compass"><div id="compassStrip"></div><div class="compass-mark"></div></div>
+
+  <div id="status" class="panel">
+    <div class="bar-row"><span class="lbl">ARMATURA</span><div class="bar"><div id="armorBar" class="fill armor"></div></div><span id="armorTxt" class="val">100</span></div>
+    <div class="bar-row"><span class="lbl">ENERGIA</span><div class="bar"><div id="energyBar" class="fill energy"></div></div><span id="energyTxt" class="val">100</span></div>
+    <div class="bar-row"><span class="lbl">MISSILI</span><div id="missilePips"></div></div>
+  </div>
+
+  <div id="flight" class="panel">
+    <div><span class="big" id="speedTxt">0</span><span class="unit">km/h</span></div>
+    <div><span class="big" id="altTxt">0</span><span class="unit">m ALT</span></div>
+    <div id="modeTxt">A TERRA</div>
+  </div>
+
+  <div id="message"></div>
+  <div id="hint">[H] comandi</div>
+  <div id="help" class="panel hidden">
+    <div class="ptitle">COMANDI</div>
+    <table>
+      <tr><td>Mouse</td><td>guarda / mira</td></tr>
+      <tr><td>W A S D</td><td>muoviti</td></tr>
+      <tr><td>Spazio</td><td>decolla / sali</td></tr>
+      <tr><td>C / Ctrl</td><td>scendi / atterra</td></tr>
+      <tr><td>Shift</td><td>volo ad alta velocità (boost)</td></tr>
+      <tr><td>Click sinistro</td><td>repulsori</td></tr>
+      <tr><td>Click destro / F</td><td>micro-missili a ricerca</td></tr>
+      <tr><td>Q (tieni)</td><td>raggio pettorale</td></tr>
+      <tr><td>Rotellina</td><td>distanza camera</td></tr>
+      <tr><td>Frecce</td><td>ruota camera</td></tr>
+      <tr><td>M</td><td>audio on/off</td></tr>
+      <tr><td>Esc</td><td>pausa</td></tr>
+    </table>
+  </div>
+</div>
+
+<!-- Schermata titolo -->
+<div id="title" class="screen">
+  <div class="title-panel">
+    <div class="logo">AEGIS</div>
+    <div class="subtitle">CIELO D'ACCIAIO</div>
+    <p class="tag">Indossa l'armatura Mk-I, difendi Nova Porto dagli sciami di droni<br>e domina i cieli di un'intera città aperta.</p>
+    <div id="loading"><div id="loadBar"></div></div>
+    <div id="loadTxt">Caricamento modelli Blender…</div>
+    <button id="startBtn" class="btn" disabled>INIZIA</button>
+    <div class="controls">
+      <div><b>WASD</b> muoviti</div><div><b>Spazio / C</b> sali / scendi</div>
+      <div><b>Shift</b> boost di volo</div><div><b>Click sx</b> repulsori</div>
+      <div><b>Click dx / F</b> missili</div><div><b>Q</b> raggio pettorale</div>
+    </div>
+    <div class="credits">Modelli 3D generati con Blender · Motore three.js</div>
+  </div>
+</div>
+
+<!-- Pausa -->
+<div id="pause" class="screen hidden">
+  <div class="center-box">
+    <div class="logo small">PAUSA</div>
+    <button id="resumeBtn" class="btn">RIPRENDI</button>
+    <div class="pause-stats" id="pauseStats"></div>
+  </div>
+</div>
+
+<!-- Armatura distrutta -->
+<div id="dead" class="screen hidden">
+  <div class="center-box">
+    <div class="logo small red">ARMATURA DISTRUTTA</div>
+    <p>I sistemi di emergenza ti riporteranno alla Torre AEGIS.</p>
+    <button id="respawnBtn" class="btn">RIENTRA IN AZIONE</button>
+  </div>
+</div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

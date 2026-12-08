@@ -16,3 +16,106 @@
 - 👤 [Explore the creator's projects](https://go.ondev.store/pietrogaggioli011-svg).
 - 🌍 [Create with OMGithub](https://go.ondev.store/).
 <!-- omgithub:readme:end -->
+
+---
+
+## AEGIS: Cielo d'Acciaio
+
+Gioco open world 3D nel browser in stile "eroe in armatura volante": indossi l'armatura
+**AEGIS Mk-I**, decolli dalla piattaforma della Torre AEGIS e difendi la città di
+**Nova Porto** dagli sciami di droni. Personaggio, città e nemici sono originali.
+
+### Come si gioca
+
+Apri `index.html` da un server statico, per esempio:
+
+```bash
+python3 -m http.server 8000
+```
+
+poi vai su <http://localhost:8000> e premi **INIZIA**.
+
+| Comando | Azione |
+| --- | --- |
+| Mouse | guarda / mira |
+| W A S D | muoviti (a terra cammini, in aria voli in hover) |
+| Spazio | decolla / sali |
+| C oppure Ctrl | scendi / atterra (anche sui tetti) |
+| Shift | boost di volo ad alta velocità (consuma energia); a terra corri |
+| Click sinistro | repulsori dai palmi (alternati destra/sinistra) |
+| Click destro oppure F | micro-missili a ricerca sui bersagli agganciati (fino a 4) |
+| Q (tieni premuto) | raggio pettorale |
+| Rotellina | distanza della camera |
+| Frecce | ruota la camera senza mouse |
+| H | comandi · M audio · Esc pausa |
+
+### Cosa c'è nel mondo
+
+- **Città aperta** di circa 2 km su un'isola, con grattacieli, torri rotonde e torsioni, quartieri residenziali, parchi,
+  strade con strisce pedonali, oceano e montagne innevate. Puoi atterrare su qualsiasi tetto.
+- **Ondate di droni** sempre più numerose, con droni corazzati dalla seconda ondata in poi.
+- **24 nuclei energetici** sparsi su tetti, parchi e colline: ricaricano energia e armatura.
+- **Corsa ad anelli** tra le strade della città, con cronometro e record salvato nel browser.
+- **Piattaforma della Torre AEGIS**: atterraci sopra per riparare l'armatura e ricaricare i missili.
+- Bang sonico oltre i 380 km/h, atterraggio da supereroe, ombre dinamiche, bloom, radar, bussola e HUD da visore.
+- Effetti sonori sintetizzati in tempo reale (WebAudio), senza file audio.
+
+### Modelli 3D con Blender
+
+Tutti i modelli sono generati proceduralmente con l'API Python di Blender dallo script
+[`blender/build_assets.py`](blender/build_assets.py) ed esportati in glTF (`assets/models/*.glb`):
+
+| File | Contenuto |
+| --- | --- |
+| `aegis.glb` | armatura del protagonista con articolazioni separate (spalle, gomiti, polsi, anche, ginocchia, caviglie) e punti FX per propulsori di piedi, palmi, zaino e petto: il gioco le anima proceduralmente |
+| `drone.glb` | drone nemico con 4 rotori indipendenti e bocche da fuoco |
+| `city_kit.glb` | 9 edifici modulari, la Torre AEGIS con piattaforma di atterraggio, alberi; texture delle facciate (finestre illuminate) generate nello script; collisori `COL_*` letti dal motore |
+| `props.glb` | nucleo energetico e anello da corsa |
+
+Per rigenerarli dopo una modifica allo script:
+
+```bash
+blender -b -P blender/build_assets.py -- --out assets/models
+```
+
+In alternativa, senza installare Blender, con il modulo Python `bpy`:
+
+```bash
+pip install bpy
+python blender/build_assets.py --out assets/models --preview anteprime
+```
+
+L'opzione `--preview` renderizza anche delle anteprime con Cycles.
+
+### Grafica con Higgsfield
+
+L'artwork della schermata del titolo è pensato per essere generato con Higgsfield. Il gioco funziona anche senza:
+la schermata del titolo mostra la scena 3D dal vivo.
+
+1. Genera un'immagine 16:9 con un prompt simile a questo:
+
+   > Cinematic video game key art, wide shot: an original sci-fi armored exosuit hero hovering above a futuristic
+   > coastal megacity at golden hour sunset. Sleek angular armor in gunmetal grey and deep cobalt blue with glowing
+   > cyan energy seams, faceted helmet with a single horizontal glowing cyan visor slit, hexagonal chest core, boot and
+   > back thrusters with blue-white jet flames. Glass skyscrapers, bay water, small orange-eyed drones in the distance.
+   > Volumetric light, no text, no logos.
+
+2. Salvala come `assets/art/keyart.jpg`.
+3. In `src/main.js` imposta `const KEYART = 'assets/art/keyart.jpg';`.
+
+### Struttura
+
+```
+index.html            HUD, schermate e import map
+src/main.js           avvio, ciclo di gioco, mira, armi, stati (titolo, pausa, sconfitta)
+src/world.js          cielo, terreno, oceano, città istanziata dal kit Blender, collisioni e raycast
+src/player.js         armatura: volo, camminata, animazione delle articolazioni, propulsori, camera
+src/weapons.js        repulsori, micro-missili, raggio pettorale, proiettili nemici
+src/enemies.js        IA dei droni e ondate
+src/missions.js       nuclei energetici e corsa ad anelli
+src/hud.js            barre, radar, bussola, agganci
+src/particles.js      esplosioni, scintille, fumo, scie
+src/audio.js          effetti sonori sintetizzati
+blender/              script Blender e texture generate
+vendor/three/         three.js r187 (licenza MIT)
+```
