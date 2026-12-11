@@ -60,7 +60,7 @@ select { background: #141b27; color: var(--text); border: 1px solid var(--line);
 #hud { position: absolute; inset: 0; }
 .hero-panel { position: absolute; left: 26px; bottom: 26px; width: 340px; }
 .hero-name { font: 800 italic 22px var(--font); letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 6px; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8); }
-.hero-name small { font: 600 11px var(--font); color: var(--gold); letter-spacing: 0.25em; margin-left: 8px; }
+.hero-name small { display: block; font: 600 10px var(--font); color: var(--gold); letter-spacing: 0.22em; margin-top: 2px; white-space: nowrap; }
 .bar { position: relative; height: 12px; background: rgba(0, 0, 0, 0.55); border: 1px solid var(--line); margin: 6px 0; transform: skewX(-18deg); overflow: hidden; }
 .bar .fill { position: absolute; inset: 0; transform-origin: left; transition: transform 0.08s linear; }
 .bar .ghost { position: absolute; inset: 0; transform-origin: left; background: rgba(255, 255, 255, 0.55); transition: transform 0.6s ease 0.25s; }
@@ -127,3 +127,20 @@ select { background: #141b27; color: var(--text); border: 1px solid var(--line);
 .end-stats span:nth-child(even) { color: var(--gold); font-weight: 700; text-align: right; }
 .victory h1 { color: var(--gold); }
 .defeat h1 { color: var(--red); }
+
+/* Barre vita dei nemici */
+.ebars { position: absolute; inset: 0; pointer-events: none; }
+.ebar { position: absolute; transform: translate(-50%, -100%); width: 54px; display: none; }
+.ebar .track { height: 4px; background: rgba(0, 0, 0, 0.55); border: 1px solid rgba(255, 255, 255, 0.15); }
+.ebar .fill { height: 100%; background: linear-gradient(90deg, #c23bff, #ff5a8a); transform-origin: left; }
+.ebar .name { font: 700 10px var(--font); letter-spacing: 0.16em; text-transform: uppercase; color: #ffb0a0; text-align: center; margin-bottom: 3px; text-shadow: 0 1px 3px #000; }
+.ebar.big { width: 150px; }
+.ebar.big .track { height: 7px; }
+.ebar.big .fill { background: linear-gradient(90deg, #ff3b2f, #ffa13b); }
+
+/* Direzione del danno */
+.dmg-dir { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
+.dmg-arc { position: absolute; left: 0; top: 0; width: 260px; height: 260px; border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle at 50% 0%, rgba(255, 40, 30, 0.85) 0, rgba(255, 40, 30, 0.35) 14%, rgba(255, 40, 30, 0) 30%);
+  -webkit-mask: radial-gradient(circle, transparent 62%, #000 64%, #000 70%, transparent 72%);
+  mask: radial-gradient(circle, transparent 62%, #000 64%, #000 70%, transparent 72%); }

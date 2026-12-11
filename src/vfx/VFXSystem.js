@@ -378,6 +378,7 @@ class Shockwave {
     this.r0 = opts.r0 ?? 0.5;
     this.r1 = opts.radius ?? 6;
     this.alpha = opts.opacity ?? 1;
+    this.grow = !!opts.grow; // avviso d'attacco: cresce linearmente e si intensifica
     this.material.uniforms.color.value.copy(opts.color);
     if (opts.normal && !this.sphere) this.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), opts.normal);
     else this.mesh.quaternion.identity();
@@ -388,11 +389,72 @@ class Shockwave {
     this.time += dt;
     const k = this.time / this.duration;
     if (k >= 1) { this.active = false; this.mesh.visible = false; return; }
-    const e = 1 - Math.pow(1 - k, 3);
+    const e = this.grow ? k : 1 - Math.pow(1 - k, 3);
     this.mesh.scale.setScalar(this.r0 + (this.r1 - this.r0) * e);
-    this.material.uniforms.opacity.value = this.alpha * (1 - k);
-    if (!this.sphere) this.material.uniforms.thickness.value = 0.45 * (1 - k) + 0.08;
+    this.material.uniforms.opacity.value = this.grow ? this.alpha * (0.35 + 0.65 * k) : this.alpha * (1 - k);
+    if (!this.sphere) this.material.uniforms.thickness.value = this.grow ? 0.12 : 0.45 * (1 - k) + 0.08;
   }
+
+  stop() { this.active = false; this.mesh.visible = false; }
+}
+
+// ---------------------------------------------------------------- Portali alieni
+const PORTAL_FS = `
+uniform float time; uniform float open; uniform vec3 colA; uniform vec3 colB;
+varying vec2 vUv;
+void main() {
+  vec2 p = vUv * 2.0 - 1.0;
+  float r = length(p);
+  if (r > 1.0) discard;
+  float a = atan(p.y, p.x);
+  float swirl = sin(a * 5.0 + r * 14.0 - time * 7.0) * 0.5 + 0.5;
+  float swirl2 = sin(a * 3.0 - r * 9.0 + time * 4.0) * 0.5 + 0.5;
+  float rim = smoothstep(0.78, 0.93, r) * smoothstep(1.0, 0.94, r);
+  float core = smoothstep(0.55, 0.0, r);
+  vec3 c = mix(colA, colB, swirl) * (0.35 + 0.65 * swirl2) * smoothstep(1.0, 0.2, r);
+  c += colB * rim * 2.2 + vec3(1.2, 0.9, 1.4) * core * 0.6;
+  float alpha = (smoothstep(1.0, 0.86, r) * (0.45 + 0.55 * swirl) + rim) * open;
+  gl_FragColor = vec4(c, alpha);
+}`;
+
+class Portal {
+  constructor(scene) {
+    this.material = new THREE.ShaderMaterial({
+      uniforms: { time: { value: 0 }, open: { value: 0 }, colA: { value: new THREE.Color(0.35, 0.05, 0.6) }, colB: { value: new THREE.Color(1.3, 0.45, 2.2) } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: PORTAL_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    });
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.material);
+    this.mesh.visible = false;
+    this.mesh.renderOrder = 5;
+    scene.add(this.mesh);
+    this.active = false;
+  }
+
+  start(pos, normal, radius, duration) {
+    this.active = true;
+    this.time = 0;
+    this.duration = duration;
+    this.radius = radius;
+    this.mesh.position.copy(pos);
+    this.mesh.lookAt(tmpV.copy(pos).add(normal));
+    this.mesh.visible = true;
+  }
+
+  update(dt) {
+    this.time += dt;
+    const t = this.time;
+    const open = Math.min(1, t / 0.35) * Math.min(1, Math.max(0, (this.duration - t) / 0.4));
+    if (t >= this.duration) { this.stop(); return; }
+    const e = 1 - Math.pow(1 - Math.min(1, t / 0.35), 3);
+    const s = this.radius * (t < this.duration - 0.4 ? e : open);
+    this.mesh.scale.set(s, s, 1);
+    this.mesh.rotation.z += dt * 0.8;
+    this.material.uniforms.time.value = t;
+    this.material.uniforms.open.value = open;
+  }
+
+  stop() { this.active = false; this.mesh.visible = false; }
 }
 
 // ---------------------------------------------------------------- Sistema
@@ -410,6 +472,7 @@ export class VFXSystem {
     this.beams = Array.from({ length: 14 }, () => new Beam(this.scene));
     this.rings = Array.from({ length: 12 }, () => new Shockwave(this.scene, false));
     this.spheres = Array.from({ length: 8 }, () => new Shockwave(this.scene, true));
+    this.portals = Array.from({ length: 4 }, () => new Portal(this.scene));
     this.lights = Array.from({ length: 4 }, () => {
       const l = new THREE.PointLight(0xffffff, 0, 30, 2);
       l.userData = { t: 0, d: 1, i: 0 };
@@ -570,11 +633,19 @@ export class VFXSystem {
   ring(pos, opts) {
     const r = this.rings.find((x) => !x.active) || this.rings[0];
     r.start(pos, opts);
+    return r;
   }
 
   sphere(pos, opts) {
     const s = this.spheres.find((x) => !x.active) || this.spheres[0];
     s.start(pos, opts);
+    return s;
+  }
+
+  portal(pos, normal, radius = 2.6, duration = 2) {
+    const p = this.portals.find((x) => !x.active) || this.portals[0];
+    p.start(pos, normal, radius, duration);
+    return p;
   }
 
   flash(pos, color, intensity, distance = 25, duration = 0.18) {
@@ -678,6 +749,9 @@ export class VFXSystem {
     this.emitters.length = 0;
     for (const t of this.trails) t.stop();
     for (const b of this.beams) b.stop();
+    for (const r of this.rings) r.stop();
+    for (const sp of this.spheres) sp.stop();
+    for (const p of this.portals) p.stop();
     for (const d of this.decals) d.mesh.visible = false;
     for (const d of this.debris) d.active = false;
   }
@@ -694,6 +768,7 @@ export class VFXSystem {
     for (const b of this.beams) if (b.active) b.update(dt, this.camPos);
     for (const r of this.rings) if (r.active) r.update(dt);
     for (const s of this.spheres) if (s.active) s.update(dt);
+    for (const p of this.portals) if (p.active) p.update(dt);
     for (const l of this.lights) {
       const u = l.userData;
       if (u.t > 0) { u.t -= dt; l.intensity = u.i * Math.max(0, u.t / u.d); } else l.intensity = 0;

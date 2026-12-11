@@ -18,6 +18,7 @@ import { CombatSystem } from '../gameplay/CombatSystem.js';
 import { ProjectileSystem } from '../gameplay/Projectiles.js';
 import { PropSystem } from '../level/Props.js';
 import { DummySystem } from '../gameplay/TrainingDummy.js';
+import { EnemySystem } from '../gameplay/enemies/EnemySystem.js';
 
 const HERO_CLASSES = { ironman: IronMan };
 
@@ -38,6 +39,7 @@ export class Game {
     this.systems = []; // sistemi aggiuntivi con update(dt, realDt)
     // Ordine di aggiornamento: combattimento -> proiettili -> oggetti -> effetti -> audio
     this.combat = this.addSystem(new CombatSystem(this));
+    this.enemies = this.addSystem(new EnemySystem(this));
     this.projectiles = this.addSystem(new ProjectileSystem(this));
     this.props = this.addSystem(new PropSystem(this));
     this.dummies = this.addSystem(new DummySystem(this));
@@ -69,7 +71,10 @@ export class Game {
         for (const s of this.systems) s.onQualityChanged?.(Settings.quality());
       }
     });
-    EventBus.on(Events.HERO_DIED, () => setTimeout(() => this.endGame(false), 2200));
+    // Sconfitta: la schermata finale arriva dopo la caduta dell'eroe (tempo reale di gioco).
+    EventBus.on(Events.HERO_DIED, () => { this.deathTimer = 2.4; });
+    // Eroe colpito: scossa proporzionale al danno.
+    EventBus.on(Events.HERO_DAMAGED, ({ amount }) => EventBus.emit(Events.CAMERA_SHAKE, { amount: Math.min(0.45, 0.08 + amount / 70) }));
     // Schivata perfetta: rallentamento del tempo e bagliore.
     EventBus.on(Events.HERO_PERFECT_DODGE, ({ hero }) => {
       if (GameState.time - (this.lastPerfect ?? -9) < 1.2) return;
@@ -102,6 +107,7 @@ export class Game {
   start(heroId = 'ironman', skin) {
     if (this.dirty) this.resetSystems();
     this.dirty = true;
+    this.deathTimer = 0;
     GameState.reset();
     GameState.heroId = heroId;
     GameState.mode = 'playing';
@@ -169,6 +175,10 @@ export class Game {
   }
 
   step(realDt) {
+    if (this.deathTimer > 0) {
+      this.deathTimer -= realDt;
+      if (this.deathTimer <= 0) { this.endGame(false); return; }
+    }
     const dt = realDt * this.timeScale(realDt);
     GameState.time += dt;
     if (GameState.comboTimer > 0) {
@@ -224,7 +234,10 @@ export class Game {
         health: Math.round(h.health), energy: Math.round(h.energy), grounded: h.grounded, boosting: !!h.boosting,
       } : null,
       wave: GameState.wave,
+      totalWaves: GameState.totalWaves,
       enemies: GameState.enemiesAlive,
+      remaining: GameState.enemiesRemaining,
+      enemyList: this.enemies.list.filter((e) => e.alive).slice(0, 8).map((e) => ({ type: e.type, state: e.state, hp: Math.round(e.hp), pos: e.position.toArray().map((v) => Number(v.toFixed(1))) })),
       score: GameState.score,
       combo: GameState.combo,
       kills: GameState.kills,

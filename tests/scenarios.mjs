@@ -215,4 +215,130 @@ export default [
       check(parts > 0, `particelle attive (${parts})`);
     },
   },
+  {
+    name: 'Fase 3 — nemici, IA, danni, ondate, vittoria e sconfitta',
+    tags: ['phase3'],
+    async run({ page, state, adv, shot, hold, evalGame, check }) {
+      await page.mouse.move(640, 360);
+      // Ondate ridotte per il test (stessa logica del gioco completo)
+      await evalGame(() => {
+        const g = window.__game;
+        g.enemies.enabled = true;
+        g.enemies.customWaves = [
+          { title: 'Test fanteria', spawns: { grunt: 2, gunner: 1, drone: 1 } },
+          { title: 'Test Bruto', spawns: { brute: 1 } },
+        ];
+      });
+      // pagina nuova: si parte dal menu; dopo altre fasi si riavvia direttamente
+      const used = await evalGame(() => window.__game.dirty);
+      if (!used) await page.click('[data-action="play"]');
+      else await evalGame(() => { const g = window.__game; g.toMenu(); g.start('ironman'); });
+      await page.mouse.move(640, 360);
+      await adv(300);
+      await evalGame(() => { const g = window.__game; g.cameraRig.pitch = 0.15; });
+      await adv(3400);
+      let s = await state();
+      check(s.wave === 1 && s.totalWaves === 2, `ondata 1 avviata (${s.wave}/${s.totalWaves})`);
+      await adv(2500);
+      s = await state();
+      check(s.enemies >= 2, `nemici arrivati dai portali (${s.enemies})`);
+      // inquadra i nemici
+      const aimNearest = () => evalGame(() => {
+        const g = window.__game;
+        const h = g.hero.pos;
+        let best = null; let bd = 1e9;
+        for (const e of g.enemies.list) { if (!e.alive || e.state === 'spawn') continue; const d = e.position.distanceTo(h); if (d < bd) { bd = d; best = e; } }
+        if (!best) return null;
+        g.cameraRig.yaw = Math.atan2(-(best.position.x - h.x), -(best.position.z - h.z));
+        g.cameraRig.pitch = 0.12;
+        return best.type;
+      });
+      await aimNearest();
+      await adv(200);
+      await shot('40-enemies-arrive');
+
+      // L'eroe resta fermo: i nemici devono avvicinarsi e attaccare
+      const hp0 = s.hero.health;
+      let sawAttack = false;
+      for (let i = 0; i < 16 && !sawAttack; i++) {
+        await adv(500);
+        sawAttack = await evalGame(() => window.__game.enemies.list.some((e) => e.state === 'attack'));
+      }
+      check(sawAttack, 'i nemici attaccano (anticipazione visibile)');
+      await aimNearest();
+      await adv(250);
+      await shot('41-enemy-attack');
+      await adv(2500);
+      s = await state();
+      check(s.hero.health < hp0, `l'eroe subisce danni (${hp0} → ${s.hero.health})`);
+      const tokensOk = await evalGame(() => window.__game.enemies.tokens <= window.__game.enemies.maxTokens);
+      check(tokensOk, 'turni d\'attacco rispettati');
+
+      // Combattimento: aggancio + repulsori + missili finché l'ondata è finita
+      const fight = async (maxSteps, stopWave = 99) => {
+        for (let i = 0; i < maxSteps; i++) {
+          const st = await state();
+          if (st.mode !== 'playing' || st.wave >= stopWave) return st;
+          await evalGame(() => { const g = window.__game; g.hero.health = g.hero.def.maxHealth; g.hero.energy = g.hero.def.maxEnergy; });
+          const t = await aimNearest();
+          if (!t) { await adv(600); continue; }
+          await evalGame(() => { const g = window.__game; g.combat.lockTarget = null; });
+          await page.keyboard.press('Tab');
+          if (i % 3 === 0) await page.keyboard.press('KeyQ');
+          await page.mouse.down({ button: 'left' });
+          await adv(900);
+          await page.mouse.up({ button: 'left' });
+          await adv(100);
+        }
+        return state();
+      };
+      let killsBefore = s.kills;
+      s = await fight(30, 2);
+      check(s.kills > killsBefore, `nemici sconfitti (${s.kills})`);
+      for (let i = 0; i < 12 && s.wave < 2; i++) { await adv(500); s = await state(); }
+      check(s.wave === 2, `seconda ondata (${s.wave})`);
+      await adv(2500);
+      const bruteIn = await evalGame(() => window.__game.enemies.list.some((e) => e.type === 'brute' && e.alive));
+      check(bruteIn, 'arriva il Bruto');
+      // aspetta un attacco telegrafato del Bruto
+      await aimNearest();
+      let bruteAtk = null;
+      for (let i = 0; i < 30 && !bruteAtk; i++) {
+        await evalGame(() => { const g = window.__game; g.hero.health = g.hero.def.maxHealth; });
+        await adv(300);
+        bruteAtk = await evalGame(() => { const b = window.__game.enemies.list.find((e) => e.type === 'brute'); return b && b.state === 'attack' ? b.attack.name : null; });
+      }
+      check(!!bruteAtk, `attacco telegrafato del Bruto (${bruteAtk})`);
+      await aimNearest();
+      await adv(300);
+      await shot('42-brute-attack');
+      s = await fight(40);
+      for (let i = 0; i < 14 && s.mode === 'playing'; i++) { await adv(500); s = await state(); }
+      check(s.mode === 'victory', `vittoria dopo l'ultima ondata (${s.mode})`);
+      const endVisible = await evalGame(() => !document.querySelector('#screen-end').classList.contains('hidden'));
+      check(endVisible, 'schermata di vittoria');
+      await shot('43-victory');
+
+      // Sconfitta: l'eroe con pochi punti vita viene colpito
+      await evalGame(() => {
+        const g = window.__game;
+        g.enemies.customWaves = [{ title: 'Test sconfitta', spawns: { grunt: 1 } }];
+        g.toMenu();
+        g.start('ironman');
+      });
+      await page.mouse.move(640, 360);
+      await adv(200);
+      await evalGame(() => {
+        const g = window.__game;
+        g.enemies.state = 'done';
+        const p = g.hero.pos.clone(); p.z -= 2.2;
+        const e = g.enemies.spawn('grunt', p, { spawnDur: 0.1 });
+        e.cooldown = 0;
+        g.hero.health = 5;
+      });
+      for (let i = 0; i < 12; i++) { await adv(400); s = await state(); if (s.mode === 'defeat') break; }
+      check(s.mode === 'defeat', `sconfitta quando l'eroe cade (${s.mode})`);
+      await shot('44-defeat');
+    },
+  },
 ];

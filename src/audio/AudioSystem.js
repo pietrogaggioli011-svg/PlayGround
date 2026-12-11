@@ -536,6 +536,7 @@ export class AudioSystem {
     on(Events.HERO_LANDED, (d) => this.play('landing', d.pos, { hard: d.hard }));
     on(Events.HERO_DASH, (d) => this.play('whoosh', d.hero.pos, { pitch: d.air ? 1.2 : 0.9 }));
     on(Events.HERO_PERFECT_DODGE, () => this.play('perfect'));
+    on(Events.HERO_DAMAGED, (d) => this.play('metal', d.hero.pos, { pitch: 0.8 + Math.random() * 0.3 }));
     on(Events.EXPLOSION, (d) => this.play('explosion', d.pos, { size: d.size || 1 }));
     on(Events.WAVE_START, () => this.stinger(false));
     on(Events.GAME_VICTORY, () => this.stinger(true));

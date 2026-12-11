@@ -31,7 +31,8 @@ const check = (cond, msg) => { console.log(`  ${cond ? '✔' : '✘'} ${msg}`); 
 try {
   await page.goto(`http://localhost:${PORT}/`);
   await page.waitForFunction(() => window.__game && window.render_game_to_text, null, { timeout: 30000 });
-  await evalGame(() => { window.__game.manual = true; });
+  // modalità manuale; le ondate di nemici si attivano solo negli scenari che le testano
+  await evalGame(() => { window.__game.manual = true; window.__game.enemies.enabled = false; });
   await adv(400);
   await shot('00-title');
 

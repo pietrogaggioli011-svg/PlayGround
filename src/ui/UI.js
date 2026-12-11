@@ -36,6 +36,8 @@ export class UI {
         <div class="objective hidden"><span class="tag">OBIETTIVO</span><span class="obj-text"></span></div>
         <div class="top-right"><div class="wave-label"></div><div class="enemy-count"></div><div class="score"></div></div>
         <div class="indicators"></div>
+        <div class="ebars"></div>
+        <div class="dmg-dir"></div>
         <div class="lock hidden"></div>
         <div class="finisher-prompt hidden">F · FINISHER</div>
         <div class="crosshair"><div class="dot"></div></div>
@@ -94,11 +96,13 @@ export class UI {
       abilities: $('.abilities'), combo: $('.combo'), comboN: $('.combo .n'), toast: $('.toast'), vignette: $('.vignette'),
       speed: $('.speedlines'), wave: $('.wave-label'), enemies: $('.enemy-count'), score: $('.score'),
       objective: $('.objective'), objText: $('.obj-text'), lock: $('.lock'), finisher: $('.finisher-prompt'),
-      indicators: $('.indicators'), crosshair: $('.crosshair'), hint: $('.hint'), fps: $('.fps'),
+      indicators: $('.indicators'), ebars: $('.ebars'), dmgDir: $('.dmg-dir'), crosshair: $('.crosshair'), hint: $('.hint'), fps: $('.fps'),
       endTitle: $('.end-title'), endSub: $('.end-sub'), endStats: $('.end-stats'),
     };
     this.abilityEls = [];
     this.indicatorEls = [];
+    this.ebarEls = [];
+    this.dmgDirs = [];
     this.vignetteT = 0;
     this.hitT = 0;
     this.v = new THREE.Vector3();
@@ -125,7 +129,10 @@ export class UI {
     EventBus.on(Events.GAME_VICTORY, (d) => this.onEnd(true, d));
     EventBus.on(Events.UI_TOAST, ({ title, subtitle }) => this.toast(title, subtitle));
     EventBus.on(Events.UI_OBJECTIVE, ({ text }) => this.objective(text));
-    EventBus.on(Events.HERO_DAMAGED, ({ amount }) => { this.vignetteT = Math.min(1, this.vignetteT + amount / 40); });
+    EventBus.on(Events.HERO_DAMAGED, ({ amount, from }) => {
+      this.vignetteT = Math.min(1, this.vignetteT + amount / 40);
+      if (from) this.damageFrom(from);
+    });
     EventBus.on(Events.COMBO_CHANGED, ({ combo }) => this.setCombo(combo));
     EventBus.on(Events.HIT, ({ source }) => { if (source === 'hero') { this.hitT = 0.12; } });
   }
@@ -256,7 +263,74 @@ export class UI {
     } else this.el.finisher.classList.add('hidden');
 
     this.updateIndicators(combat);
+    this.updateEnemyBars();
+    this.updateDamageDirs(realDt);
     if (!this.el.fps.classList.contains('hidden')) this.el.fps.textContent = `${Math.round(this.game.fps)} fps`;
+  }
+
+  // Barre della vita sopra i nemici feriti (vicini e inquadrati); il Bruto ha una barra grande.
+  updateEnemyBars() {
+    const list = this.game.enemies ? this.game.enemies.list : [];
+    const cam = this.game.camera.position;
+    const shown = [];
+    for (const e of list) {
+      if (!e.alive || e.state === 'spawn') continue;
+      if (e.hp >= e.maxHpNow && e.type !== 'brute') continue;
+      if (e.position.distanceToSquared(cam) > 70 * 70) continue;
+      shown.push(e);
+      if (shown.length >= 12) break;
+    }
+    while (this.ebarEls.length < shown.length) {
+      const d = document.createElement('div');
+      d.className = 'ebar';
+      d.innerHTML = '<div class="name"></div><div class="track"><div class="fill"></div></div>';
+      this.el.ebars.appendChild(d);
+      this.ebarEls.push({ d, fill: d.querySelector('.fill'), name: d.querySelector('.name') });
+    }
+    this.ebarEls.forEach((b, i) => {
+      const e = shown[i];
+      if (!e) { b.d.style.display = 'none'; return; }
+      const p = this.project(this.v.set(e.position.x, e.position.y + e.height + 0.45, e.position.z));
+      if (p.behind) { b.d.style.display = 'none'; return; }
+      b.d.style.display = 'block';
+      b.d.classList.toggle('big', e.type === 'brute');
+      b.name.textContent = e.type === 'brute' ? e.def.name : '';
+      b.d.style.left = `${p.x}px`;
+      b.d.style.top = `${p.y}px`;
+      b.fill.style.transform = `scaleX(${Math.max(0, e.hp / e.maxHpNow)})`;
+    });
+  }
+
+  // Indicatore direzionale del danno subito (arco rosso attorno al mirino).
+  damageFrom(from) {
+    const h = this.game.hero;
+    if (!h) return;
+    let d = this.dmgDirs.find((x) => x.t <= 0);
+    if (!d) {
+      if (this.dmgDirs.length >= 4) d = this.dmgDirs[0];
+      else {
+        const el = document.createElement('div');
+        el.className = 'dmg-arc';
+        this.el.dmgDir.appendChild(el);
+        d = { el, t: 0, from: new THREE.Vector3() };
+        this.dmgDirs.push(d);
+      }
+    }
+    d.t = 1.1;
+    d.from.copy(from);
+  }
+
+  updateDamageDirs(dt) {
+    const h = this.game.hero;
+    const cam = this.game.cameraRig;
+    for (const d of this.dmgDirs) {
+      d.t -= dt;
+      if (d.t <= 0 || !h) { d.el.style.opacity = 0; continue; }
+      const a = Math.atan2(d.from.x - h.pos.x, d.from.z - h.pos.z);
+      const rel = a - cam.yawFacing();
+      d.el.style.opacity = Math.min(1, d.t * 1.5);
+      d.el.style.transform = `translate(-50%, -50%) rotate(${-rel}rad)`;
+    }
   }
 
   // Frecce ai bordi per i nemici fuori schermo.
