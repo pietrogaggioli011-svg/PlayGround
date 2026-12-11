@@ -308,6 +308,81 @@ export class AudioSystem {
     this.osc('sine', 2640, t + 0.04, 0.5, o, { endFreq: 1320, gain: 0.12 });
   }
 
+  sfx_thunder(pos, { big = false } = {}) {
+    if (!this.canPlay('thunder', 0.08)) return;
+    const t = this.ctx.currentTime;
+    const o = this.out(pos, big ? 220 : 120, big ? 1.3 : 0.9);
+    this.noiseBurst(t, 0.12, o, { type: 'highpass', freq: 2200, gain: 0.9 });
+    this.osc('sine', 80, t, big ? 1.6 : 0.8, o, { endFreq: 26, gain: 0.9 });
+    this.noiseBurst(t + 0.03, big ? 2.6 : 1.2, o, { type: 'lowpass', freq: 900, endFreq: 70, gain: 1, brown: true, attack: 0.04 });
+    for (let k = 0; k < (big ? 7 : 3); k++) this.noiseBurst(t + 0.1 + Math.random() * (big ? 1.4 : 0.6), 0.25, o, { type: 'lowpass', freq: 500, endFreq: 90, gain: 0.5, brown: true });
+  }
+
+  sfx_zap(pos) {
+    if (!this.canPlay('zap', 0.04)) return;
+    const t = this.ctx.currentTime;
+    const o = this.out(pos, 70, 0.6);
+    const p = rand(0.85, 1.2);
+    this.osc('sawtooth', 2200 * p, t, 0.18, o, { endFreq: 300 * p, gain: 0.15 });
+    this.noiseBurst(t, 0.22, o, { type: 'bandpass', freq: 3800 * p, q: 0.8, gain: 0.7 });
+    for (let k = 0; k < 4; k++) this.noiseBurst(t + k * 0.035, 0.03, o, { type: 'highpass', freq: 4000, gain: 0.5 });
+  }
+
+  sfx_clang(pos, { pitch = 1 } = {}) {
+    if (!this.canPlay('clang', 0.04)) return;
+    const t = this.ctx.currentTime;
+    const o = this.out(pos, 70, 0.8);
+    const base = 520 * pitch * rand(0.95, 1.05);
+    for (const r of [1, 1.51, 2.32, 3.67, 5.1]) this.osc('sine', base * r, t, 0.9 / Math.sqrt(r), o, { gain: 0.3 / r });
+    this.noiseBurst(t, 0.06, o, { type: 'highpass', freq: 2500, gain: 0.7 });
+    this.osc('sine', 160 * pitch, t, 0.2, o, { endFreq: 60, gain: 0.6 });
+  }
+
+  sfx_roar(pos, { big = false } = {}) {
+    if (!this.canPlay('roar', 0.6)) return;
+    const t = this.ctx.currentTime;
+    const o = this.out(pos, 120, big ? 1.2 : 0.8);
+    const dur = big ? 1.5 : 0.9;
+    this.osc('sawtooth', 95, t, dur, o, { endFreq: 70, gain: 0.35, attack: 0.12 });
+    this.osc('sawtooth', 142, t, dur, o, { endFreq: 96, gain: 0.2, attack: 0.15 });
+    this.noiseBurst(t, dur, o, { type: 'bandpass', freq: 520, endFreq: 260, q: 2, gain: 0.8, attack: 0.1 });
+    this.noiseBurst(t, dur * 0.8, o, { type: 'lowpass', freq: 380, gain: 0.6, brown: true, attack: 0.1 });
+  }
+
+  sfx_swing(pos, { heavy = false } = {}) {
+    if (!this.canPlay('swing', 0.05)) return;
+    const t = this.ctx.currentTime;
+    const o = this.out(pos, 35, heavy ? 0.75 : 0.5);
+    const p = rand(0.9, 1.15) * (heavy ? 0.6 : 1);
+    this.noiseBurst(t, heavy ? 0.32 : 0.2, o, { type: 'bandpass', freq: 600 * p, endFreq: 2200 * p, q: 1.6, gain: 0.8, attack: 0.04 });
+  }
+
+  sfx_block(pos) {
+    if (!this.canPlay('block', 0.05)) return;
+    const t = this.ctx.currentTime;
+    const o = this.out(pos, 50, 0.7);
+    this.osc('sine', 180, t, 0.18, o, { endFreq: 70, gain: 0.8 });
+    this.noiseBurst(t, 0.1, o, { type: 'bandpass', freq: 1400, q: 1.2, gain: 0.6 });
+  }
+
+  sfx_parry(pos) {
+    const t = this.ctx.currentTime;
+    const o = this.out(pos, 80, 0.9);
+    for (const r of [1, 2.01, 3.03]) this.osc('sine', 1180 * r, t, 0.9 / r, o, { gain: 0.25 / r });
+    this.noiseBurst(t, 0.08, o, { type: 'highpass', freq: 3000, gain: 0.8 });
+    this.osc('sine', 140, t, 0.3, o, { endFreq: 50, gain: 0.7 });
+  }
+
+  sfx_jump(pos, { heavy = false } = {}) {
+    if (!this.canPlay('jump', 0.1)) return;
+    const t = this.ctx.currentTime;
+    const o = this.out(pos, 40, heavy ? 0.9 : 0.4);
+    if (heavy) {
+      this.osc('sine', 90, t, 0.5, o, { endFreq: 35, gain: 0.9 });
+      this.noiseBurst(t, 0.5, o, { type: 'lowpass', freq: 800, endFreq: 100, gain: 0.7 });
+    } else this.noiseBurst(t, 0.15, o, { type: 'bandpass', freq: 900, endFreq: 1800, q: 1, gain: 0.4 });
+  }
+
   sfx_ui() {
     const t = this.ctx.currentTime;
     this.osc('sine', 880, t, 0.12, this.sfx, { endFreq: 1320, gain: 0.15 });
@@ -532,15 +607,17 @@ export class AudioSystem {
     const on = (e, fn) => EventBus.on(e, (d) => { if (this.ready) fn(d || {}); });
     EventBus.on(Events.GAME_START, () => this.init());
     EventBus.on(Events.SETTINGS_CHANGED, () => this.applyVolumes());
-    on(Events.HERO_TAKEOFF, (d) => this.play('takeoff', d.pos));
+    on(Events.HERO_TAKEOFF, (d) => { if (d.sound !== false) this.play(d.sound || 'takeoff', d.pos); });
     on(Events.HERO_LANDED, (d) => this.play('landing', d.pos, { hard: d.hard }));
     on(Events.HERO_DASH, (d) => this.play('whoosh', d.hero.pos, { pitch: d.air ? 1.2 : 0.9 }));
     on(Events.HERO_PERFECT_DODGE, () => this.play('perfect'));
-    on(Events.HERO_DAMAGED, (d) => this.play('metal', d.hero.pos, { pitch: 0.8 + Math.random() * 0.3 }));
+    on(Events.HERO_DAMAGED, (d) => this.play(d.hero.hurtSound || 'metal', d.hero.pos, { pitch: 0.8 + Math.random() * 0.3 }));
     on(Events.EXPLOSION, (d) => this.play('explosion', d.pos, { size: d.size || 1 }));
     on(Events.WAVE_START, () => this.stinger(false));
     on(Events.GAME_VICTORY, () => this.stinger(true));
     on('hero:footstep', (d) => this.play('footstep', d.hero.pos, { kind: d.kind || (d.heavy ? 'metal' : 'light') }));
+    on(Events.HERO_PARRY, (d) => this.play('parry', d.hero.pos));
+    on(Events.HERO_BLOCK, (d) => this.play(d.shield ? 'clang' : 'block', d.hero.pos, { pitch: 0.9 + Math.random() * 0.2 }));
     on(Events.GAME_PAUSE, () => this.ctx.suspend());
     on(Events.GAME_RESUME, () => this.ctx.resume());
     EventBus.on(Events.GAME_OVER, () => { if (this.ready) { this.setThruster(0, 0, null); this.setBeam(false); this.setCharge(0); } });

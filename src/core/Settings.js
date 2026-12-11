@@ -3,7 +3,7 @@ import { EventBus, Events } from './EventBus.js';
 import { QUALITY } from './Constants.js';
 
 const KEY = 'aoc-settings-v1';
-const DEFAULTS = { quality: 'medium', sensitivity: 1, invertY: false, shake: 1, master: 0.8, music: 0.42, sfx: 0.9 };
+const DEFAULTS = { hero: 'ironman', quality: 'medium', sensitivity: 1, invertY: false, shake: 1, master: 0.8, music: 0.42, sfx: 0.9 };
 
 function load() {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...DEFAULTS }; }

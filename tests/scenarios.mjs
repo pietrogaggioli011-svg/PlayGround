@@ -341,4 +341,196 @@ export default [
       await shot('44-defeat');
     },
   },
+  {
+    name: 'Fase 4 — Hulk, Thor, Captain America: combo, abilità, parata, armi da lancio, finisher',
+    tags: ['phase4'],
+    async run({ page, state, adv, shot, hold, evalGame, check }) {
+      const click = async (button = 'left', ms = 40) => { await page.mouse.down({ button }); await adv(ms); await page.mouse.up({ button }); };
+      const tap = async (key, ms = 50) => { await page.keyboard.down(key); await adv(ms); await page.keyboard.up(key); };
+      const setup = (z = 22, hp = 5000) => evalGame(([z, hp]) => {
+        const g = window.__game;
+        g.dummies.reset();
+        for (const e of g.enemies.list) e.deactivate();
+        const h = g.hero;
+        h.health = h.def.maxHealth; h.energy = h.def.energy; h.cooldowns = {};
+        h.spawn(new h.pos.constructor(0, 0, 25), Math.PI);
+        g.cameraRig.yaw = 0; g.cameraRig.pitch = 0.12;
+        g.cameraRig.snapTo(h);
+        g.combat.lockTarget = null;
+        window.__dummy = g.debug.spawnDummy(0, 0, z, hp);
+      }, [z, hp]);
+      const dummy = () => evalGame(() => { const d = window.__dummy; return { hp: d.hp, hits: d.hits, alive: d.alive, peak: d.peakY }; });
+      const until = async (fn, arg, steps = 30, ms = 100) => { for (let i = 0; i < steps; i++) { if (await evalGame(fn, arg)) return true; await adv(ms); } return false; };
+
+      // Menu: selezione dell'eroe con le schede (tasti 1-4)
+      await evalGame(() => { const g = window.__game; if (g.dirty) g.toMenu(); g.enemies.enabled = false; });
+      await adv(100);
+      await page.keyboard.press('Digit2');
+      const sel = await evalGame(() => ({ card: document.querySelector('.hero-card.selected')?.dataset.hero, play: document.querySelector('[data-action="play"]').textContent }));
+      check(sel.card === 'hulk' && /Hulk/.test(sel.play), `selezione eroe dal menu (${sel.card}, "${sel.play.trim()}")`);
+      await shot('50-hero-select');
+      await page.click('[data-action="play"]');
+      await page.mouse.move(640, 360);
+      await adv(300);
+      let s = await state();
+      check(s.hero.id === 'hulk' && s.mode === 'playing', `partita con Hulk (${s.hero.id})`);
+
+      for (const id of ['hulk', 'thor', 'captain']) {
+        console.log(`  — ${id}`);
+        if (id !== 'hulk') {
+          await evalGame((id) => { const g = window.__game; g.toMenu(); g.enemies.enabled = false; g.start(id); }, id);
+          await page.mouse.move(640, 360);
+          await adv(300);
+        }
+
+        // 1) Combo base a 4 colpi
+        await setup(22);
+        await adv(150);
+        for (let i = 0; i < 4; i++) { await click(); await adv(180); }
+        await adv(150);
+        await shot(`5-${id}-combo`);
+        await adv(600);
+        let d = await dummy();
+        check(d.hits >= 3, `${id}: combo corpo a corpo (${d.hits} colpi)`);
+
+        // 2) Attacco pesante / arma da lancio (tasto destro)
+        if (id === 'hulk') {
+          await setup(22);
+          await adv(100);
+          await page.mouse.down({ button: 'right' }); await adv(750); await page.mouse.up({ button: 'right' });
+          await adv(700);
+          d = await dummy();
+          check(5000 - d.hp >= 40, `hulk: pugno caricato (${Math.round(5000 - d.hp)} danni)`);
+        } else {
+          await setup(14);
+          await adv(100);
+          await click('right');
+          await adv(250);
+          s = await state();
+          const out = s.hero.weapon !== 'hand' && s.hero.weapon !== 'arm';
+          check(out, `${id}: arma lanciata (${s.hero.weapon})`);
+          await shot(`5-${id}-throw`);
+          await adv(500);
+          if (id === 'thor') { await click('right'); await adv(100); } // richiamo del martello
+          const back = await until(() => { const h = window.__game.hero; return (h.hammerState || h.shieldState) === (h.hammerState ? 'hand' : 'arm'); }, null, 40, 100);
+          d = await dummy();
+          check(d.hits >= 1, `${id}: l'arma colpisce il bersaglio (${d.hits} colpi)`);
+          check(back, `${id}: l'arma torna in mano`);
+        }
+
+        // 3) Abilità Q ed E
+        for (const [key, label, wait] of [['KeyQ', 'Q', 1300], ['KeyE', 'E', 2600]]) {
+          await setup(id === 'captain' && key === 'KeyQ' ? 17 : 20.5);
+          await adv(150);
+          await tap(key);
+          await adv(Math.min(450, wait));
+          await shot(`5-${id}-${label.toLowerCase()}`);
+          await adv(wait - 450);
+          d = await dummy();
+          s = await state();
+          check(5000 - d.hp > 0, `${id}: abilità ${label} (${Math.round(5000 - d.hp)} danni)`);
+          check(s.hero.action === null || s.hero.action === undefined, `${id}: abilità ${label} conclusa (${s.hero.action})`);
+          await adv(400);
+        }
+
+        // 4) Parata perfetta (R al momento giusto) e contrattacco
+        await setup(40);
+        await evalGame(() => {
+          const g = window.__game;
+          const p = g.hero.pos.clone(); p.z -= 2.0;
+          window.__grunt = g.enemies.spawn('grunt', p, { spawnDur: 0.05 });
+          window.__grunt.cooldown = 99;
+        });
+        await adv(200);
+        await evalGame(() => { const e = window.__grunt; if (e.state !== 'attack') e.slash(); });
+        const ready = await until(() => { const a = window.__grunt.attack; return a && a.phase === 'windup' && a.t >= a.windup - 0.1; }, null, 40, 30);
+        const hp0 = (await state()).hero.health;
+        await tap('KeyR', 40);
+        await adv(250);
+        const parry = await evalGame(() => ({ st: window.__grunt.state, counter: window.__game.hero.counterT > 0 }));
+        s = await state();
+        check(ready && parry.st === 'stagger' && parry.counter, `${id}: parata perfetta (${parry.st}, contrattacco ${parry.counter})`);
+        check(s.hero.health === hp0, `${id}: nessun danno con la parata (${hp0} → ${s.hero.health})`);
+        await shot(`5-${id}-parry`);
+        const gHp = await evalGame(() => window.__grunt.hp);
+        await click();
+        await adv(700);
+        const gAfter = await evalGame(() => ({ hp: window.__grunt.hp, alive: window.__grunt.alive }));
+        check(!gAfter.alive || gAfter.hp < gHp, `${id}: contrattacco (${Math.round(gHp)} → ${Math.round(gAfter.hp)})`);
+
+        // 5) Guardia: il colpo viene ridotto
+        await setup(40);
+        await evalGame(() => {
+          const g = window.__game;
+          const p = g.hero.pos.clone(); p.z -= 2.0;
+          window.__grunt = g.enemies.spawn('grunt', p, { spawnDur: 0.05 });
+          window.__grunt.cooldown = 99; // attacca solo quando lo decide il test
+        });
+        await adv(150);
+        await page.keyboard.down('KeyR');
+        await adv(300);
+        const hpG = (await state()).hero.health;
+        await evalGame(() => {
+          const e = window.__grunt; const h = window.__game.hero;
+          e.position.set(h.pos.x, e.position.y, h.pos.z - 2.0); e.vel.set(0, 0, 0);
+          if (e.state !== 'attack') e.slash();
+        });
+        await adv(900);
+        s = await state();
+        await page.keyboard.up('KeyR');
+        const loss = hpG - s.hero.health;
+        check(loss >= 1 && loss < 14 * 0.6, `${id}: guardia riduce il danno (−${loss} invece di −14)`);
+
+        // 6) Movimento speciale
+        await setup(40);
+        await adv(100);
+        if (id === 'hulk') {
+          await page.keyboard.down('Space'); await adv(800); await page.keyboard.up('Space');
+          let peak = 0;
+          for (let i = 0; i < 8; i++) { await adv(100); peak = Math.max(peak, (await state()).hero.pos[1]); }
+          check(peak > 6, `hulk: super salto caricato (quota ${peak.toFixed(1)} m)`);
+          await shot('5-hulk-leap');
+          const landed = await until(() => window.__game.hero.grounded, null, 40, 100);
+          check(landed, 'hulk: atterraggio pesante');
+        } else if (id === 'thor') {
+          await tap('Space'); await adv(180); await tap('Space'); await adv(300);
+          await page.keyboard.down('KeyW'); await adv(1000);
+          s = await state();
+          await page.keyboard.up('KeyW');
+          check(s.hero.mode === 'flight' && s.hero.speed > 15, `thor: volo (${s.hero.mode}, ${s.hero.speed} m/s)`);
+          await shot('5-thor-flight');
+          await page.keyboard.down('KeyC');
+          const landed = await until(() => window.__game.hero.grounded, null, 50, 100);
+          await page.keyboard.up('KeyC');
+          check(landed, 'thor: atterraggio dal volo');
+        } else {
+          await tap('Space'); await adv(250);
+          const y1 = (await state()).hero.pos[1];
+          await tap('Space');
+          let peak = 0; let flip = false;
+          for (let i = 0; i < 6; i++) { await adv(80); peak = Math.max(peak, (await state()).hero.pos[1]); flip = flip || await evalGame(() => window.__game.hero.spinX > 0); }
+          check(peak > y1 + 0.8 && flip, `captain: doppio salto con capriola (quota ${peak.toFixed(1)} m)`);
+          await until(() => window.__game.hero.grounded, null, 40, 100);
+        }
+
+        // 7) Finisher su un bersaglio indebolito
+        await setup(22, 100);
+        await adv(100);
+        await page.keyboard.press('Tab');
+        await evalGame(() => { window.__dummy.hp = 15; });
+        await adv(60);
+        const cand = await evalGame(() => window.__game.combat.finisherCandidate === window.__dummy);
+        check(cand, `${id}: finisher disponibile`);
+        await page.keyboard.press('KeyF');
+        await adv(450);
+        await shot(`5-${id}-finisher`);
+        await adv(1600);
+        d = await dummy();
+        s = await state();
+        check(!d.alive, `${id}: il finisher elimina il bersaglio`);
+        check(!s.hero.action, `${id}: finisher concluso (${s.hero.action})`);
+      }
+      await evalGame(() => { const g = window.__game; g.dummies.reset(); for (const e of g.enemies.list) e.deactivate(); });
+    },
+  },
 ];

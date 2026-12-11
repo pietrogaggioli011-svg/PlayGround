@@ -84,7 +84,7 @@ export class Drone extends Enemy {
           onHit: ({ point, normal, heroHit, box }) => {
             g.vfx.energyImpact(point, BOLT, 0.6, normal);
             if (heroHit) {
-              if (g.hero.takeDamage(d.damage, { knock: dir.clone().multiplyScalar(3), from: point.clone() })) EventBus.emit(Events.CAMERA_SHAKE, { amount: 0.15 });
+              if (g.hero.takeDamage(d.damage, { knock: dir.clone().multiplyScalar(3), from: point.clone(), attacker: this, kind: 'ranged', dir, point })) EventBus.emit(Events.CAMERA_SHAKE, { amount: 0.15 });
             } else if (box?.tag === 'car') g.props.damageBox(box, 6, point);
           },
         });

@@ -10,6 +10,7 @@ const ACTIONS = {
   special1: ['KeyQ'],
   special2: ['KeyE'],
   finisher: ['KeyF'],
+  guard: ['KeyR'],
   lock: ['Tab', 'KeyT'],
   pause: ['Escape', 'KeyP'],
   sprint: ['KeyV'],

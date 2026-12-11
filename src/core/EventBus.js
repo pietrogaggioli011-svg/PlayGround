@@ -42,6 +42,8 @@ export const Events = {
   HERO_DASH: 'hero:dash',
   HERO_PERFECT_DODGE: 'hero:perfectDodge',
   HERO_ABILITY: 'hero:ability',
+  HERO_PARRY: 'hero:parry',
+  HERO_BLOCK: 'hero:block',
   HIT: 'combat:hit',
   ENEMY_SPAWNED: 'enemy:spawned',
   ENEMY_KILLED: 'enemy:killed',

@@ -161,6 +161,22 @@ export class Enemy {
     return { killed: false, damage: dmg };
   }
 
+  // Attacco respinto da una parata perfetta: lungo stordimento (finisher disponibile).
+  parried(from) {
+    if (!this.alive) return;
+    this.interruptAttack();
+    this.releaseToken();
+    this.setState('stagger');
+    this.stateT = -0.9 * (this.def.mass > 2 ? 0.6 : 1);
+    this.poiseDmg = 0;
+    this.flashT = 0.15;
+    tmp.subVectors(this.position, from).setY(0);
+    if (tmp.lengthSq() < 0.01) tmp.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)).negate();
+    tmp.normalize().multiplyScalar(7 / this.def.mass);
+    // sostituisce lo slancio dell'attacco: il nemico viene respinto all'indietro
+    this.vel.x = tmp.x; this.vel.z = tmp.z;
+  }
+
   die(hit, knock) {
     this.alive = false;
     this.interruptAttack();
@@ -241,7 +257,7 @@ export class Enemy {
       const fx = Math.sin(this.yaw); const fz = Math.cos(this.yaw);
       if (tmp.x * fx + tmp.z * fz < Math.cos(arc)) return false;
     } else tmp.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
-    return h.takeDamage(damage, { knock: tmp.clone().multiplyScalar(knockForce).setY(launch), from: this.position.clone() });
+    return h.takeDamage(damage, { knock: tmp.clone().multiplyScalar(knockForce).setY(launch), from: this.position.clone(), attacker: this, kind: opts.kind || 'melee' });
   }
 
   // Sterzata: insegue la velocità desiderata (wish) con un'accelerazione limitata.
@@ -296,7 +312,8 @@ export class Enemy {
       if (this.stateT > 0.45) this.setState('move');
     } else if (this.state === 'attack') {
       this.updateAttack(dt);
-      if (!this.attack) this.setState('move');
+      // una parata durante il colpo può aver già cambiato stato (stordimento): non sovrascriverlo
+      if (!this.attack && this.state === 'attack') this.setState('move');
     } else if (h && h.alive) {
       this.think(dt, h);
     } else {

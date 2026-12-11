@@ -105,7 +105,7 @@ export class Grunt extends Enemy {
         tmp.subVectors(hh.pos, this.position);
         if (tmp.length() < 2.2) {
           a.hit = true;
-          if (hh.takeDamage(d.damage, { knock: tmp.normalize().multiplyScalar(6).setY(-4), from: this.position.clone() })) this.hitFx();
+          if (hh.takeDamage(d.damage, { knock: tmp.normalize().multiplyScalar(6).setY(-4), from: this.position.clone(), attacker: this, kind: 'melee' })) this.hitFx();
         }
       },
     });

@@ -82,7 +82,7 @@ export class Brute extends Enemy {
         if (dist < d.slamRadius && h.pos.y - this.groundY < 2.6) {
           tmp.y = 0;
           tmp.normalize().multiplyScalar(12).setY(8);
-          h.takeDamage(d.damage * (dist < d.slamRadius * 0.5 ? 1 : 0.65), { knock: tmp.clone(), from: this.position.clone() });
+          h.takeDamage(d.damage * (dist < d.slamRadius * 0.5 ? 1 : 0.65), { knock: tmp.clone(), from: this.position.clone(), attacker: this, kind: 'heavy' });
         }
         g.props.damageRadius(p, d.slamRadius * 0.6, 30);
         g.city.knockLamp(p.x, p.z, d.slamRadius * 0.7, 0, 0);
@@ -114,7 +114,7 @@ export class Brute extends Enemy {
         const h = g.hero;
         if (!a.hit && h.pos.distanceTo(this.position) < this.radius + 1.4 && h.pos.y - this.position.y < 2.5) {
           a.hit = true;
-          if (h.takeDamage(d.damage * 0.8, { knock: a.dir.clone().multiplyScalar(18).setY(7), from: this.position.clone() })) {
+          if (h.takeDamage(d.damage * 0.8, { knock: a.dir.clone().multiplyScalar(18).setY(7), from: this.position.clone(), attacker: this, kind: 'heavy' })) {
             EventBus.emit(Events.CAMERA_SHAKE, { amount: 0.5 });
             g.audio?.play('punch', h.pos, { heavy: true });
           }

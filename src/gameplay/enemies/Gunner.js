@@ -101,7 +101,7 @@ export class Gunner extends Enemy {
       onHit: ({ point, normal, heroHit, box }) => {
         g.vfx.energyImpact(point, BOLT, 0.7, normal);
         if (heroHit) {
-          if (g.hero.takeDamage(damage, { knock: dir.clone().multiplyScalar(4).setY(1), from: from.clone() })) EventBus.emit(Events.CAMERA_SHAKE, { amount: 0.18 });
+          if (g.hero.takeDamage(damage, { knock: dir.clone().multiplyScalar(4).setY(1), from: from.clone(), attacker: this, kind: 'ranged', dir, point })) EventBus.emit(Events.CAMERA_SHAKE, { amount: 0.18 });
         } else if (box?.tag === 'car') g.props.damageBox(box, 8, point);
         else if (box === 'ground') g.vfx.decal(point, 0.9, 6, 0x111111);
       },

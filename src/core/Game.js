@@ -12,6 +12,9 @@ import { CameraRig } from '../systems/CameraRig.js';
 import { City } from '../level/City.js';
 import { setMaxAnisotropy } from '../level/Textures.js';
 import { IronMan } from '../gameplay/heroes/IronMan.js';
+import { Hulk } from '../gameplay/heroes/Hulk.js';
+import { Thor } from '../gameplay/heroes/Thor.js';
+import { Captain } from '../gameplay/heroes/Captain.js';
 import { VFXSystem } from '../vfx/VFXSystem.js';
 import { AudioSystem } from '../audio/AudioSystem.js';
 import { CombatSystem } from '../gameplay/CombatSystem.js';
@@ -20,7 +23,7 @@ import { PropSystem } from '../level/Props.js';
 import { DummySystem } from '../gameplay/TrainingDummy.js';
 import { EnemySystem } from '../gameplay/enemies/EnemySystem.js';
 
-const HERO_CLASSES = { ironman: IronMan };
+const HERO_CLASSES = { ironman: IronMan, hulk: Hulk, thor: Thor, captain: Captain };
 
 export class Game {
   constructor(container, ui) {
@@ -232,6 +235,8 @@ export class Game {
       hero: h ? {
         id: h.id, mode: h.mode, pos: h.pos.toArray().map((v) => Number(v.toFixed(2))), speed: Number(h.vel.length().toFixed(2)),
         health: Math.round(h.health), energy: Math.round(h.energy), grounded: h.grounded, boosting: !!h.boosting,
+        action: h.action ? h.action.def.name : null, guarding: !!h.guarding, sprinting: !!h.sprinting, dodging: (h.dodgeT || 0) > 0,
+        weapon: h.hammerState || h.shieldState || null, rage: (h.rageT || 0) > 0,
       } : null,
       wave: GameState.wave,
       totalWaves: GameState.totalWaves,

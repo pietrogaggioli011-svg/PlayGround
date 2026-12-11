@@ -58,7 +58,8 @@ export class Hero {
     if (p.z < -B) { p.z = -B; v.z = Math.max(0, v.z); }
     if (p.y > WORLD.CEILING) { p.y = WORLD.CEILING; v.y = Math.min(0, v.y); }
     const col = this.game.collision;
-    if (col.resolveCircle(p, this.def.radius, this.def.height, this.wallNormal)) {
+    this.hitWall = col.resolveCircle(p, this.def.radius, this.def.height, this.wallNormal);
+    if (this.hitWall) {
       const vn = v.dot(this.wallNormal);
       if (vn < 0) {
         v.addScaledVector(this.wallNormal, -vn);

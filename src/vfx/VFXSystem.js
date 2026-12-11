@@ -21,6 +21,7 @@ const tmpS = new THREE.Vector3();
 const tmpC = new THREE.Color();
 const beamSide = new THREE.Vector3();
 const beamNormal = new THREE.Vector3();
+const LIGHTNING_C = new THREE.Color(1.5, 1.9, 3.6);
 
 // ---------------------------------------------------------------- Particelle
 const PARTICLE_VS = `
@@ -258,6 +259,79 @@ class Trail {
   stop() { this.active = false; this.attached = false; this.count = 0; this.mesh.visible = false; }
 }
 
+// ---------------------------------------------------------------- Fulmini
+// Nastro frastagliato rivolto alla camera che si rigenera di continuo (sfarfallio).
+class Bolt extends Trail {
+  constructor(scene) {
+    super(scene, 22);
+    this.from = new THREE.Vector3();
+    this.to = new THREE.Vector3();
+  }
+
+  fire(from, to, opts = {}) {
+    this.start({ width: opts.width ?? 0.2, life: opts.life ?? 0.25, color: opts.color, opacity: opts.opacity ?? 1 });
+    this.from.copy(from);
+    this.to.copy(to);
+    this.jag = opts.jag ?? 0.13;
+    this.manual = !!opts.manual;
+    this.t = 0;
+    this.regenT = 0;
+    this.build();
+    return this;
+  }
+
+  set(from, to) { this.from.copy(from); this.to.copy(to); }
+
+  build() {
+    const d = tmpV.subVectors(this.to, this.from);
+    const len = d.length() || 0.001;
+    const segs = clamp(Math.round(len / 1.3), 3, this.max - 1);
+    // due assi perpendicolari al fulmine per le deviazioni
+    tmpV2.set(0, 1, 0);
+    if (Math.abs(d.y / len) > 0.9) tmpV2.set(1, 0, 0);
+    tmpV3.crossVectors(d, tmpV2).normalize();
+    tmpV2.crossVectors(tmpV3, d).normalize();
+    let ox = 0; let oy = 0;
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const env = Math.sin(Math.PI * t);
+      ox = ox * 0.45 + rand(-1, 1) * len * this.jag;
+      oy = oy * 0.45 + rand(-1, 1) * len * this.jag;
+      const ex = i === 0 || i === segs ? 0 : ox * env;
+      const ey = i === 0 || i === segs ? 0 : oy * env;
+      this.px[i] = this.from.x + d.x * t + tmpV3.x * ex + tmpV2.x * ey;
+      this.py[i] = this.from.y + d.y * t + tmpV3.y * ex + tmpV2.y * ey;
+      this.pz[i] = this.from.z + d.z * t + tmpV3.z * ex + tmpV2.z * ey;
+    }
+    this.count = segs + 1;
+  }
+
+  update(dt, camPos) {
+    this.t += dt;
+    if (!this.manual && this.t >= this.life) { this.stop(); return; }
+    this.regenT -= dt;
+    if (this.regenT <= 0) { this.build(); this.regenT = 0.04; }
+    const fade = this.manual ? 1 : 1 - this.t / this.life;
+    const al = fade * (0.55 + Math.random() * 0.45);
+    const P = this.aPos.array; const A = this.aAlpha.array;
+    const n = this.count;
+    for (let i = 0; i < n; i++) {
+      const a = Math.max(0, i - 1); const b = Math.min(n - 1, i + 1);
+      tmpV.set(this.px[a] - this.px[b], this.py[a] - this.py[b], this.pz[a] - this.pz[b]);
+      tmpV2.set(camPos.x - this.px[i], camPos.y - this.py[i], camPos.z - this.pz[i]);
+      tmpV3.crossVectors(tmpV, tmpV2);
+      const w = this.width / (tmpV3.length() || 1);
+      const o = i * 6;
+      P[o] = this.px[i] + tmpV3.x * w; P[o + 1] = this.py[i] + tmpV3.y * w; P[o + 2] = this.pz[i] + tmpV3.z * w;
+      P[o + 3] = this.px[i] - tmpV3.x * w; P[o + 4] = this.py[i] - tmpV3.y * w; P[o + 5] = this.pz[i] - tmpV3.z * w;
+      A[i * 2] = al; A[i * 2 + 1] = al;
+    }
+    this.mesh.geometry.setDrawRange(0, Math.max(0, n - 1) * 6);
+    this.aPos.needsUpdate = true;
+    this.aAlpha.needsUpdate = true;
+  }
+}
+
 // ---------------------------------------------------------------- Fasci
 const BEAM_FS = `
 uniform vec3 color; uniform float opacity; uniform float time; uniform float flicker;
@@ -473,6 +547,7 @@ export class VFXSystem {
     this.rings = Array.from({ length: 12 }, () => new Shockwave(this.scene, false));
     this.spheres = Array.from({ length: 8 }, () => new Shockwave(this.scene, true));
     this.portals = Array.from({ length: 4 }, () => new Portal(this.scene));
+    this.bolts = Array.from({ length: 18 }, () => new Bolt(this.scene));
     this.lights = Array.from({ length: 4 }, () => {
       const l = new THREE.PointLight(0xffffff, 0, 30, 2);
       l.userData = { t: 0, d: 1, i: 0 };
@@ -642,6 +717,28 @@ export class VFXSystem {
     return s;
   }
 
+  // Fulmine tra due punti con diramazioni, scintille e lampo di luce.
+  lightning(from, to, opts = {}) {
+    const color = opts.color || LIGHTNING_C;
+    const main = (this.bolts.find((x) => !x.active) || this.bolts[0]).fire(from, to, { ...opts, color });
+    const len = from.distanceTo(to);
+    const branches = opts.branches ?? Math.min(3, Math.floor(len / 5));
+    for (let i = 0; i < branches; i++) {
+      const b = this.bolts.find((x) => !x.active);
+      if (!b) break;
+      const k = Math.floor(rand(0.2, 0.8) * (main.count - 1));
+      tmpV.set(main.px[k], main.py[k], main.pz[k]);
+      tmpV2.set(rand(-1, 1), rand(-0.6, 0.4), rand(-1, 1)).normalize().multiplyScalar(len * rand(0.15, 0.35)).add(tmpV);
+      b.fire(tmpV, tmpV2, { width: (opts.width ?? 0.2) * 0.45, life: (opts.life ?? 0.25) * 0.8, color, jag: 0.18, opacity: 0.8 });
+    }
+    if (opts.sparks !== false) {
+      this.emit({ pos: to, count: 10, speed: [4, 14], life: [0.15, 0.4], size: [0.08, 0.16], color: [2.2, 2.8, 4], color2: [0.6, 0.8, 2], gravity: 10, drag: 2 });
+      this.emit({ pos: to, count: 2, exact: true, life: [0.06, 0.1], size: [1.4, 2.2], sizeEnd: 1.3, color: [1.6, 2, 3.4], drag: 0 });
+    }
+    if (opts.light !== false) this.flash(to, 0xaac8ff, opts.lightIntensity ?? 30, 22, 0.16);
+    return main;
+  }
+
   portal(pos, normal, radius = 2.6, duration = 2) {
     const p = this.portals.find((x) => !x.active) || this.portals[0];
     p.start(pos, normal, radius, duration);
@@ -752,8 +849,11 @@ export class VFXSystem {
     for (const r of this.rings) r.stop();
     for (const sp of this.spheres) sp.stop();
     for (const p of this.portals) p.stop();
+    for (const b of this.bolts) b.stop();
     for (const d of this.decals) d.mesh.visible = false;
-    for (const d of this.debris) d.active = false;
+    // i frammenti inattivi non vengono più aggiornati: vanno nascosti subito, altrimenti restano congelati in scena
+    for (let i = 0; i < this.debrisN; i++) { this.debris[i].active = false; this.debrisMesh.setMatrixAt(i, tmpM.makeScale(0, 0, 0)); }
+    this.debrisMesh.instanceMatrix.needsUpdate = true;
   }
 
   update(dt) {
@@ -769,6 +869,7 @@ export class VFXSystem {
     for (const r of this.rings) if (r.active) r.update(dt);
     for (const s of this.spheres) if (s.active) s.update(dt);
     for (const p of this.portals) if (p.active) p.update(dt);
+    for (const b of this.bolts) if (b.active) b.update(dt, this.camPos);
     for (const l of this.lights) {
       const u = l.userData;
       if (u.t > 0) { u.t -= dt; l.intensity = u.i * Math.max(0, u.t / u.d); } else l.intensity = 0;

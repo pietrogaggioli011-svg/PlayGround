@@ -5,6 +5,7 @@ import { COMBAT } from '../../core/Constants.js';
 import { EventBus, Events } from '../../core/EventBus.js';
 import { clamp, rand } from '../../core/MathUtils.js';
 import { mirror } from '../Rig.js';
+import { actionMethods } from './actions.js';
 
 const v1 = new THREE.Vector3();
 const v2 = new THREE.Vector3();
@@ -172,39 +173,6 @@ const methods = {
     return c.nearest(this.pos, r, (t) => Math.abs(t.position.y + t.height * 0.5 - (this.pos.y + 1)) < 2.8);
   },
 
-  // ---------------------------------------------------------------- azioni a fasi
-  startAction(def) {
-    this.action = { def, t: 0, i: 0, queued: false, data: {} };
-    def.phases[0].enter?.call(this, this.action);
-  },
-
-  updateAction(dt, input) {
-    const a = this.action;
-    // Cancellazione nel recupero: l'input successivo parte subito (combo fluide).
-    if (a.queued && a.def.next && a.def.cancelFrom !== undefined && a.i >= a.def.cancelFrom) {
-      this.action = null;
-      a.def.end?.call(this, a);
-      a.def.next.call(this);
-      return;
-    }
-    const ph = a.def.phases[a.i];
-    a.t += dt;
-    ph.update?.call(this, a, dt, input);
-    if (a.def.slow) this.attackSlow = true;
-    if (a.def.melee) this.inCombo = true;
-    if (a.t >= ph.dur) {
-      a.t = 0;
-      a.i++;
-      if (a.i >= a.def.phases.length) {
-        this.action = null;
-        a.def.end?.call(this, a);
-        if (a.queued && a.def.next) a.def.next.call(this);
-        return;
-      }
-      a.def.phases[a.i].enter?.call(this, a);
-    }
-  },
-
   // ---------------------------------------------------------------- repulsori
   muzzle(side, out) {
     const j = this.rig.j[`uArm${side}`];
@@ -308,28 +276,6 @@ const methods = {
         if (t) this.startMelee(t);
       },
     });
-  },
-
-  // Avvicinamento "magnetico" al bersaglio durante l'anticipazione.
-  lunge(dt, stop) {
-    const t = this.lungeTarget;
-    if (!t || !t.alive) return;
-    v1.subVectors(t.position, this.pos);
-    const dy = v1.y + t.height * 0.4 - 1;
-    v1.y = 0;
-    const dist = v1.length() - t.radius;
-    this.yaw = Math.atan2(v1.x, v1.z);
-    this.aimFacing = this.yaw;
-    if (dist > stop) {
-      v1.normalize();
-      const sp = Math.min(22, (dist - stop) * 14);
-      this.vel.x = v1.x * sp;
-      this.vel.z = v1.z * sp;
-      if (this.mode === 'flight') this.vel.y = clamp(dy * 8, -15, 15);
-    } else {
-      this.vel.x *= 0.5; this.vel.z *= 0.5;
-      if (this.mode === 'flight') this.vel.y *= 0.5;
-    }
   },
 
   meleeStrike(step, m) {
@@ -693,6 +639,6 @@ const methods = {
 };
 
 export function installIronManCombat(Cls) {
-  Object.assign(Cls.prototype, methods);
+  Object.assign(Cls.prototype, actionMethods, methods);
 }
 
