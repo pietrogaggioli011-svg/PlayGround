@@ -144,12 +144,9 @@ export const AUDIO = {
   SFX: 0.9,
   AMBIENT: 0.45,
   // File audio esterni opzionali: se presenti in public/audio sostituiscono il suono sintetizzato.
-  FILES: {
-    music: 'audio/music.mp3',
-    explosion: 'audio/explosion.mp3',
-    repulsor: 'audio/repulsor.mp3',
-    punch: 'audio/punch.mp3',
-  },
+  // File audio esterni opzionali (in public/audio/). Se elencati qui sostituiscono la sintesi:
+  // es. { music: 'audio/music.mp3', explosion: 'audio/explosion.mp3', repulsor: 'audio/repulsor.mp3', punch: 'audio/punch.mp3' }
+  FILES: {},
 };
 
 export const COLORS = {

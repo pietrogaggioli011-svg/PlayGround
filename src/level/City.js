@@ -504,8 +504,8 @@ export class City {
   buildDistantSkyline() {
     const n = this.quality.distantBuildings;
     const t = T.distantFacadeTexture();
-    const map = t.map.clone(); map.repeat.set(3, 9); map.needsUpdate = true;
-    const em = t.emissiveMap.clone(); em.repeat.set(3, 9); em.needsUpdate = true;
+    const map = t.map.clone(); map.repeat.set(1.4, 1.6); map.needsUpdate = true;
+    const em = t.emissiveMap.clone(); em.repeat.set(1.4, 1.6); em.needsUpdate = true;
     const mat = new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.85, metalness: 0.2 });
     this.dynamicMats.push({ mat, day: 0, night: 1.4 });
     const geo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);

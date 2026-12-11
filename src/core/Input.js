@@ -57,8 +57,12 @@ export class Input {
     element.addEventListener('contextmenu', (e) => e.preventDefault());
     window.addEventListener('mousemove', (e) => {
       if (this.locked || this.dragLook) {
-        this.dx += e.movementX || 0;
-        this.dy += e.movementY || 0;
+        const mx = e.movementX || 0;
+        const my = e.movementY || 0;
+        // Chrome con pointer lock a volte genera salti enormi e fasulli: si scartano.
+        if (Math.abs(mx) > 280 || Math.abs(my) > 280) return;
+        this.dx += mx;
+        this.dy += my;
       }
     });
     window.addEventListener('wheel', (e) => { this.wheel += Math.sign(e.deltaY); }, { passive: true });
@@ -78,21 +82,22 @@ export class Input {
 
   exitLock() { if (document.pointerLockElement) document.exitPointerLock(); }
 
+  // Un'azione può avere sia tasti sia un pulsante del mouse (es. aggancio: Tab/T o rotella).
   isDown(action) {
     if (!this.enabled) return false;
-    if (action in MOUSE) return this.mouseDown.has(MOUSE[action]);
-    return ACTIONS[action].some((c) => this.down.has(c));
+    if (action in MOUSE && this.mouseDown.has(MOUSE[action])) return true;
+    return !!ACTIONS[action]?.some((c) => this.down.has(c));
   }
 
   wasPressed(action) {
     if (!this.enabled) return false;
-    if (action in MOUSE) return this.mousePressed.has(MOUSE[action]);
-    return ACTIONS[action].some((c) => this.pressed.has(c));
+    if (action in MOUSE && this.mousePressed.has(MOUSE[action])) return true;
+    return !!ACTIONS[action]?.some((c) => this.pressed.has(c));
   }
 
   wasReleased(action) {
-    if (action in MOUSE) return this.mouseReleased.has(MOUSE[action]);
-    return ACTIONS[action].some((c) => this.released.has(c));
+    if (action in MOUSE && this.mouseReleased.has(MOUSE[action])) return true;
+    return !!ACTIONS[action]?.some((c) => this.released.has(c));
   }
 
   axis(neg, pos) { return (this.isDown(pos) ? 1 : 0) - (this.isDown(neg) ? 1 : 0); }

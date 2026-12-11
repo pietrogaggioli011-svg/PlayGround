@@ -354,14 +354,20 @@ export function particleAtlas() {
     const rnd = seededRandom(5);
     for (let i = 0; i < 26; i++) {
       const a = rnd() * Math.PI * 2;
-      const d = rnd() * 30;
+      const d = rnd() * 18;
       const x = 192 + Math.cos(a) * d;
       const y = 64 + Math.sin(a) * d;
-      const r = 18 + rnd() * 22;
+      const r = 14 + rnd() * 26;
       const sg = m.createRadialGradient(x, y, 0, x, y, r);
       sg.addColorStop(0, `rgba(255,255,255,${0.22 + rnd() * 0.2})`); sg.addColorStop(1, 'rgba(255,255,255,0)');
       m.fillStyle = sg; m.fillRect(x - r, y - r, r * 2, r * 2);
     }
+    // maschera circolare: i bordi della cella del fumo devono essere trasparenti (niente quadrati)
+    m.globalCompositeOperation = 'destination-in';
+    const mask = m.createRadialGradient(192, 64, 0, 192, 64, 62);
+    mask.addColorStop(0, 'rgba(0,0,0,1)'); mask.addColorStop(0.55, 'rgba(0,0,0,1)'); mask.addColorStop(1, 'rgba(0,0,0,0)');
+    m.fillStyle = mask; m.fillRect(128, 0, 128, 128);
+    m.globalCompositeOperation = 'source-over';
     const t = tex(c, { repeat: false });
     return t;
   });

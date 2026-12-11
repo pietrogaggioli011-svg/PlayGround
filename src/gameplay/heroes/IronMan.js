@@ -7,6 +7,7 @@ import { clamp, damp, dampAngle, lerp, angleDiff } from '../../core/MathUtils.js
 import { Hero } from '../Hero.js';
 import { Animator, locomotionPose, idlePose, mirror } from '../Rig.js';
 import { buildIronMan } from '../models/IronManModel.js';
+import { installIronManCombat } from './IronManCombat.js';
 
 const P = {
   hover: {
@@ -101,12 +102,17 @@ export class IronMan extends Hero {
     this.target = new THREE.Vector3();
     this.forwardSpeed = 0;
     this.airTime = 0;
+    this.initCombat();
+    this.initEffects();
   }
 
   spawn(pos, yaw) {
     super.spawn(pos, yaw);
     this.mode = 'ground';
     this.throttle = 0;
+    this.action = null;
+    this.charging = false;
+    this.missileQueue.length = 0;
     this.anim.clear();
     this.anim.apply(idlePose(0));
     this.anim.snap();
@@ -167,6 +173,7 @@ export class IronMan extends Hero {
     this.vel.y = this.def.takeoffImpulse;
     this.throttle = 0;
     this.pos.y += 0.05;
+    this.onMoveEvent('takeoff');
     EventBus.emit(Events.HERO_TAKEOFF, { hero: this, pos: this.pos.clone() });
   }
 
@@ -248,6 +255,7 @@ export class IronMan extends Hero {
     this.vel.z *= this.landHard ? 0.1 : 0.4;
     this.throttle = 0;
     this.boosting = false;
+    this.onMoveEvent('land', { hard: this.landHard, impact });
     EventBus.emit(Events.HERO_LANDED, { hero: this, hard: this.landHard, impact, pos: this.pos.clone(), radius: L.radius, damage: L.damage });
   }
 
@@ -272,10 +280,16 @@ export class IronMan extends Hero {
     if (this.mode !== 'flight') { v.y = 0; v.normalize(); this.groundDash = 0.28; }
     this.vel.addScaledVector(v, d.impulse);
     if (this.mode === 'flight' && Math.abs(lateral) > 0) { this.rollSpin = Math.PI * 2; this.rollSpinDir = -Math.sign(lateral); }
+    this.onMoveEvent('dash', { dir: v, air: this.mode === 'flight' });
     EventBus.emit(Events.HERO_DASH, { hero: this, dir: v.clone(), air: this.mode === 'flight' });
   }
 
   facing(out) { return out.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
+
+  dispose() {
+    this.disposeEffects();
+    super.dispose();
+  }
 
   // ---------- Orientamento ----------
   updateOrientation(dt, cam) {
@@ -412,5 +426,7 @@ export class IronMan extends Hero {
     this.rig.j.footR.getWorldPosition(outFeet[1]);
   }
 }
+
+installIronManCombat(IronMan);
 
 export { P as IRONMAN_POSES, mirror };

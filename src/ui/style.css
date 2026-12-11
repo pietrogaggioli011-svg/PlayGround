@@ -70,7 +70,10 @@ select { background: #141b27; color: var(--text); border: 1px solid var(--line);
 
 .abilities { position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; }
 .ability { position: relative; width: 62px; height: 62px; background: var(--panel); border: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
-.ability .icon { font-size: 22px; line-height: 1; filter: drop-shadow(0 0 6px rgba(143, 227, 255, 0.5)); }
+.ability .icon { font-size: 22px; line-height: 1; color: #bfefff; filter: drop-shadow(0 0 6px rgba(143, 227, 255, 0.5)); }
+.ability .icon svg { display: block; }
+.ability.unavailable .icon { opacity: 0.3; filter: none; }
+.ability.unavailable .label { opacity: 0.5; }
 .ability .label { font-size: 8.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-top: 4px; text-align: center; }
 .ability .k { position: absolute; top: 3px; left: 5px; font: 700 10px var(--font); color: var(--gold); }
 .ability .cd { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.72); transform-origin: bottom; }

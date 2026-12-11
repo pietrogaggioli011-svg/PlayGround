@@ -1,6 +1,6 @@
 // Orchestratore: crea i sistemi, gestisce il ciclo di gioco, il tempo (slow-motion, hitstop) e gli stati.
 import * as THREE from 'three';
-import { CAMERA, WORLD } from './Constants.js';
+import { CAMERA, WORLD, COMBAT } from './Constants.js';
 import { EventBus, Events } from './EventBus.js';
 import { GameState } from './GameState.js';
 import { Settings } from './Settings.js';
@@ -12,6 +12,12 @@ import { CameraRig } from '../systems/CameraRig.js';
 import { City } from '../level/City.js';
 import { setMaxAnisotropy } from '../level/Textures.js';
 import { IronMan } from '../gameplay/heroes/IronMan.js';
+import { VFXSystem } from '../vfx/VFXSystem.js';
+import { AudioSystem } from '../audio/AudioSystem.js';
+import { CombatSystem } from '../gameplay/CombatSystem.js';
+import { ProjectileSystem } from '../gameplay/Projectiles.js';
+import { PropSystem } from '../level/Props.js';
+import { DummySystem } from '../gameplay/TrainingDummy.js';
 
 const HERO_CLASSES = { ironman: IronMan };
 
@@ -30,6 +36,16 @@ export class Game {
     this.input = new Input(this.render.renderer.domElement);
     this.cameraRig = new CameraRig(this.camera, this.collision);
     this.systems = []; // sistemi aggiuntivi con update(dt, realDt)
+    // Ordine di aggiornamento: combattimento -> proiettili -> oggetti -> effetti -> audio
+    this.combat = this.addSystem(new CombatSystem(this));
+    this.projectiles = this.addSystem(new ProjectileSystem(this));
+    this.props = this.addSystem(new PropSystem(this));
+    this.dummies = this.addSystem(new DummySystem(this));
+    this.vfx = this.addSystem(new VFXSystem(this));
+    this.audio = this.addSystem(new AudioSystem(this));
+    this.dirty = false; // true dopo una partita: serve un reset prima della prossima
+    // Strumenti di debug per test automatici e prove manuali dalla console.
+    this.debug = { spawnDummy: (x, y, z, hp) => this.dummies.spawn(x, y, z, hp) };
 
     this.hero = null;
     this.slowmo = { scale: 1, time: 0 };
@@ -54,6 +70,14 @@ export class Game {
       }
     });
     EventBus.on(Events.HERO_DIED, () => setTimeout(() => this.endGame(false), 2200));
+    // Schivata perfetta: rallentamento del tempo e bagliore.
+    EventBus.on(Events.HERO_PERFECT_DODGE, ({ hero }) => {
+      if (GameState.time - (this.lastPerfect ?? -9) < 1.2) return;
+      this.lastPerfect = GameState.time;
+      EventBus.emit(Events.TIME_SLOW, { scale: COMBAT.PERFECT_DODGE_SLOW, duration: COMBAT.PERFECT_DODGE_TIME });
+      EventBus.emit(Events.UI_TOAST, { title: 'Schivata perfetta', subtitle: '' });
+      this.vfx.sphere(hero.chest(new THREE.Vector3()), { color: new THREE.Color(0.5, 0.8, 1.4), radius: 5, duration: 0.5, opacity: 0.7 });
+    });
 
     this.cameraRig.pivot.set(0, 30, 60);
     this.render.renderer.setAnimationLoop(() => this.frame());
@@ -70,7 +94,14 @@ export class Game {
     return this.hero;
   }
 
+  resetSystems() {
+    for (const s of this.systems) s.reset?.();
+    this.dirty = false;
+  }
+
   start(heroId = 'ironman', skin) {
+    if (this.dirty) this.resetSystems();
+    this.dirty = true;
     GameState.reset();
     GameState.heroId = heroId;
     GameState.mode = 'playing';
@@ -107,7 +138,7 @@ export class Game {
 
   toMenu() {
     GameState.mode = 'menu';
-    for (const s of this.systems) s.reset?.();
+    this.resetSystems();
     if (this.hero) { this.hero.dispose(); this.hero = null; }
   }
 

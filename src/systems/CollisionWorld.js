@@ -18,15 +18,38 @@ export class CollisionWorld {
   addBox(minX, maxX, minZ, maxZ, maxY, tag = 'building', minY = 0) {
     const box = { id: this.boxes.length, minX, maxX, minZ, maxZ, minY, maxY, tag, mark: 0, alive: true };
     this.boxes.push(box);
+    this.insert(box);
+    return box;
+  }
+
+  insert(box) {
     const c = this.cell;
-    for (let i = Math.floor(minX / c); i <= Math.floor(maxX / c); i++) {
-      for (let j = Math.floor(minZ / c); j <= Math.floor(maxZ / c); j++) {
+    for (let i = Math.floor(box.minX / c); i <= Math.floor(box.maxX / c); i++) {
+      for (let j = Math.floor(box.minZ / c); j <= Math.floor(box.maxZ / c); j++) {
         const k = this.key(i, j);
         if (!this.grid.has(k)) this.grid.set(k, []);
         this.grid.get(k).push(box);
       }
     }
-    return box;
+  }
+
+  remove(box) {
+    const c = this.cell;
+    for (let i = Math.floor(box.minX / c); i <= Math.floor(box.maxX / c); i++) {
+      for (let j = Math.floor(box.minZ / c); j <= Math.floor(box.maxZ / c); j++) {
+        const list = this.grid.get(this.key(i, j));
+        if (!list) continue;
+        const idx = list.indexOf(box);
+        if (idx >= 0) list.splice(idx, 1);
+      }
+    }
+  }
+
+  // Sposta una scatola dinamica (auto sbalzate dalle esplosioni).
+  moveBox(box, minX, maxX, minZ, maxZ, maxY = box.maxY) {
+    this.remove(box);
+    Object.assign(box, { minX, maxX, minZ, maxZ, maxY });
+    this.insert(box);
   }
 
   // Scatole vicine a un rettangolo (senza duplicati).

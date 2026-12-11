@@ -4,6 +4,7 @@ import { EventBus, Events } from '../core/EventBus.js';
 import { GameState } from '../core/GameState.js';
 import { Settings } from '../core/Settings.js';
 import { QUALITY } from '../core/Constants.js';
+import { icon } from './icons.js';
 
 const CONTROLS = [
   ['W A S D', 'Muoviti / vola'],
@@ -161,7 +162,7 @@ export class UI {
     this.abilityEls = (hero.abilities || []).map((ab) => {
       const d = document.createElement('div');
       d.className = 'ability';
-      d.innerHTML = `<div class="icon">${ab.icon}</div><div class="label">${ab.label}</div><div class="k">${ab.key}</div><div class="cd"></div><div class="cdt"></div>`;
+      d.innerHTML = `<div class="icon">${icon(ab.icon)}</div><div class="label">${ab.label}</div><div class="k">${ab.key}</div><div class="cd"></div><div class="cdt"></div>`;
       this.el.abilities.appendChild(d);
       return { el: d, cd: d.querySelector('.cd'), cdt: d.querySelector('.cdt'), ab, wasReady: true };
     });
@@ -216,7 +217,9 @@ export class UI {
       const k = Math.min(1, cd / max);
       a.cd.style.transform = `scaleY(${k})`;
       a.cdt.textContent = cd > 0.05 ? Math.ceil(cd) : '';
-      const ready = cd <= 0.05;
+      const avail = a.ab.available ? a.ab.available() : true;
+      a.el.classList.toggle('unavailable', !avail);
+      const ready = cd <= 0.05 && avail;
       a.el.classList.toggle('ready', ready);
       a.el.classList.toggle('noenergy', (a.ab.cost || 0) > hero.energy);
       if (ready && !a.wasReady) { a.el.classList.remove('flash'); void a.el.offsetWidth; a.el.classList.add('flash'); }
