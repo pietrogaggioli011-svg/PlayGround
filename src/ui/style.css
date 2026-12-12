@@ -163,3 +163,50 @@ select { background: #141b27; color: var(--text); border: 1px solid var(--line);
   background: radial-gradient(circle at 50% 0%, rgba(255, 40, 30, 0.85) 0, rgba(255, 40, 30, 0.35) 14%, rgba(255, 40, 30, 0) 30%);
   -webkit-mask: radial-gradient(circle, transparent 62%, #000 64%, #000 70%, transparent 72%);
   mask: radial-gradient(circle, transparent 62%, #000 64%, #000 70%, transparent 72%); }
+
+/* Rango di stile (sotto il contatore combo) */
+.style-rank { position: absolute; right: 40px; top: calc(42% + 92px); text-align: right; opacity: 0; transition: opacity 0.3s; --sc: #9fb4c8; }
+.style-rank.on { opacity: 1; }
+.style-rank .sr-letter { display: inline-block; font: 900 italic 54px var(--font); line-height: 1; color: var(--sc); text-shadow: 0 0 22px var(--sc), 0 4px 10px rgba(0, 0, 0, 0.85); transform-origin: right center; }
+.style-rank .sr-letter.bump { animation: rankUp 0.4s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes rankUp { 0% { transform: scale(1.9) rotate(-8deg); opacity: 0.2; } 100% { transform: none; opacity: 1; } }
+.style-rank .sr-label { font: 800 11px var(--font); letter-spacing: 0.32em; color: var(--sc); text-transform: uppercase; margin-top: 2px; text-shadow: 0 1px 4px #000; }
+.style-rank .sr-meter { width: 120px; height: 4px; margin: 5px 0 0 auto; background: rgba(0, 0, 0, 0.5); transform: skewX(-18deg); overflow: hidden; }
+.style-rank .sr-meter .fill { height: 100%; background: var(--sc); transform-origin: left; box-shadow: 0 0 8px var(--sc); }
+
+/* Indicatore obiettivo */
+.waypoint { position: absolute; transform: translate(-50%, -50%); text-align: center; pointer-events: none; }
+.waypoint .wp-icon { width: 22px; height: 22px; margin: 0 auto; border: 2px solid #ffd36b; background: rgba(255, 196, 80, 0.25); transform: rotate(45deg); box-shadow: 0 0 14px rgba(255, 200, 90, 0.8); animation: wpPulse 1s ease-in-out infinite alternate; }
+.waypoint .wp-dist { font: 800 12px var(--font); letter-spacing: 0.12em; color: #ffe2a0; margin-top: 8px; text-shadow: 0 1px 4px #000; }
+.waypoint.edge .wp-icon { border-color: #ffb347; }
+@keyframes wpPulse { from { transform: rotate(45deg) scale(0.9); } to { transform: rotate(45deg) scale(1.12); } }
+
+/* Barra del boss */
+.boss-bar { position: absolute; left: 50%; bottom: 112px; width: min(620px, 52vw); transform: translateX(-50%); }
+.boss-bar.enter { animation: bossIn 0.7s cubic-bezier(.2, .9, .2, 1); }
+@keyframes bossIn { from { opacity: 0; transform: translate(-50%, 14px); } to { opacity: 1; transform: translateX(-50%); } }
+.bb-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 5px; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9); }
+.bb-name { font: 900 italic 20px var(--font); letter-spacing: 0.18em; text-transform: uppercase; color: #fff; }
+.bb-title { font: 700 11px var(--font); letter-spacing: 0.25em; text-transform: uppercase; color: #d9a6ff; }
+.bb-state { margin-left: auto; font: 800 11px var(--font); letter-spacing: 0.22em; color: #ffd36b; }
+.bb-track { position: relative; height: 14px; background: rgba(0, 0, 0, 0.6); border: 1px solid rgba(220, 160, 255, 0.35); transform: skewX(-18deg); overflow: hidden; box-shadow: 0 0 18px rgba(170, 60, 255, 0.25); }
+.bb-track .fill, .bb-track .ghost { position: absolute; inset: 0; transform-origin: left; }
+.bb-track .ghost { background: rgba(255, 255, 255, 0.6); transition: transform 0.7s ease 0.3s; }
+.bb-track .fill { background: linear-gradient(90deg, #7a1fd1, #d23bff 60%, #ff5aa8); box-shadow: 0 0 14px rgba(210, 60, 255, 0.7); transition: transform 0.1s linear, filter 0.2s; }
+.bb-track .tick { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255, 255, 255, 0.75); box-shadow: 0 0 4px #000; }
+.bb-phase { margin-top: 4px; text-align: right; font: 700 10px var(--font); letter-spacing: 0.3em; color: var(--muted); }
+.boss-bar.shielded .bb-track { border-color: rgba(140, 220, 255, 0.9); box-shadow: 0 0 22px rgba(110, 200, 255, 0.6); }
+.boss-bar.shielded .bb-track .fill { filter: saturate(0.35) brightness(1.3) hue-rotate(-60deg); }
+.boss-bar.shielded .bb-state { color: #9fe4ff; animation: pulseOp 0.6s ease infinite alternate; }
+.boss-bar.stunned .bb-state { color: #ffd36b; animation: pulseOp 0.35s ease infinite alternate; }
+.boss-bar.enraged .bb-track .fill { background: linear-gradient(90deg, #a3121c, #ff3b3b 60%, #ff9a3b); box-shadow: 0 0 16px rgba(255, 60, 60, 0.8); }
+.boss-bar.enraged .bb-state { color: #ff6b6b; }
+@keyframes pulseOp { from { opacity: 0.55; } to { opacity: 1; } }
+
+/* Titolo d'ingresso del boss */
+.boss-card { position: absolute; left: 0; right: 0; top: 58%; text-align: center; pointer-events: none; }
+.boss-card .show { animation: bossCard 4.2s ease forwards; }
+.boss-card .bc-name { font: 900 italic clamp(42px, 7vw, 86px) var(--font); letter-spacing: 0.22em; text-transform: uppercase; color: #fff; text-shadow: 0 0 30px rgba(190, 70, 255, 0.85), 0 6px 16px rgba(0, 0, 0, 0.9); }
+.boss-card .bc-title { font: 800 clamp(13px, 1.6vw, 18px) var(--font); letter-spacing: 0.6em; text-transform: uppercase; color: #e0b0ff; margin-top: 4px; }
+.boss-card .bc-line { height: 2px; width: min(560px, 70vw); margin: 10px auto; background: linear-gradient(90deg, transparent, rgba(220, 150, 255, 0.95), transparent); }
+@keyframes bossCard { 0% { opacity: 0; transform: scale(1.25); letter-spacing: 0.5em; } 10% { opacity: 1; transform: scale(1); } 82% { opacity: 1; } 100% { opacity: 0; transform: translateY(-12px); } }

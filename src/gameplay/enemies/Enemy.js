@@ -64,6 +64,7 @@ export class Enemy {
     this.groundY = pos.y;
     this.state = 'spawn';
     this.stateT = 0;
+    this.spiked = false;
     this.spawnDur = opts.spawnDur ?? 0.9;
     this.attack = null;
     this.cooldown = rand(0.6, 1.6);
@@ -360,6 +361,7 @@ export class Enemy {
       p.y = gy;
       if (v.y < 0) v.y = (this.state === 'air' || this.state === 'dead') && impact > 8 ? impact * 0.25 : 0;
       this.grounded = v.y <= 0.01;
+      if (this.spiked && impact > 12) { this.spiked = false; this.onSpikeLand(p); }
       if (impact > 9 && (this.state === 'air' || this.state === 'dead')) {
         this.game.vfx.dustPuff(p, 5);
         EventBus.emit(Events.CAMERA_SHAKE, { amount: 0.05 * this.def.mass * this.game.vfx.proximity(p, 30) });
@@ -369,6 +371,16 @@ export class Enemy {
     } else {
       this.grounded = false;
     }
+  }
+
+  // Schiantato a terra dalla combo aerea: onda d'urto che colpisce i nemici vicini.
+  onSpikeLand(p) {
+    const g = this.game;
+    const at = p.clone();
+    g.vfx.groundImpact(at, 3.2, { debris: 8 });
+    g.audio?.play('punch', at, { heavy: true });
+    EventBus.emit(Events.CAMERA_SHAKE, { amount: 0.35 * g.vfx.proximity(at, 30) });
+    g.combat.damageRadius(at, 3.6, { damage: 22, type: 'melee', source: 'hero', knockForce: 10, launch: 7, move: 'spike', stagger: true, breaksLamps: false }, { skip: this });
   }
 
   onWallSlam(speed) {

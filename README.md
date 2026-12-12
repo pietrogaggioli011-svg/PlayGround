@@ -32,6 +32,21 @@ Gioco d'azione 3D per browser (Three.js + Vite, audio Web Audio procedurale). Mo
 
 Comandi comuni: WASD movimento, Spazio salto (Thor: due volte per volare; Hulk: tieni premuto per il super salto), Shift scatto/schivata, R guardia (premuto al momento giusto: parata perfetta e contrattacco), Tab aggancio bersaglio, F finisher, Esc pausa. Dal menu si sceglie l'eroe con le schede o con i tasti 1–4.
 
+### Combattimento avanzato
+
+- **Combo aeree** (Hulk, Thor, Captain America): lancia un nemico in aria con l'ultimo colpo della combo, salta e premi il tasto sinistro. Tre colpi sospesi, l'ultimo schianta il nemico a terra con un'onda d'urto che colpisce chi è vicino.
+- **Rango di stile** D → C → B → A → S: cresce variando i colpi, con parate perfette, schivate all'ultimo istante, combo aeree e finisher; cala col tempo e quando vieni colpito. Il rango moltiplica il punteggio.
+
+### Il boss: Kragor, Signore del Vuoto
+
+L'ultima ondata porta all'arena del boss (segui la colonna di luce e l'indicatore sullo schermo). Entrando si alza una barriera e Kragor arriva da un portale. Lo scontro ha tre fasi:
+
+1. Attacchi corpo a corpo con la lama (parabili), schianti ad area, salti sull'eroe e onde d'energia.
+2. Kragor si protegge con uno scudo e richiama servitori: sconfiggili per abbattere lo scudo e stordirlo. Aggiunge sfere del vuoto a ricerca e un raggio laser rotante.
+3. Infuriato: attacchi più rapidi e pioggia di meteore (esci dai cerchi rossi).
+
+A vita zero Kragor cade in ginocchio: avvicinati e premi F per il colpo finale.
+
 ### Sviluppo
 
 ```bash
@@ -41,4 +56,4 @@ npm run build    # build in dist/
 npm test         # test end-to-end in Chromium headless (screenshot in tests/screens/)
 ```
 
-`node tests/smoke.mjs phase4` esegue solo gli scenari di una fase.
+`node tests/smoke.mjs phase5` esegue solo gli scenari di una fase (`phase1` … `phase5`).

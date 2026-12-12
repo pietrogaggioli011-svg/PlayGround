@@ -160,7 +160,7 @@ export class MeleeHero extends Hero {
     }
     this.updateHero?.(dt, input, cam);
     const wasGround = this.grounded;
-    this.integrate(dt, this.mode !== 'flight');
+    this.integrate(dt, this.mode !== 'flight' && !this.action?.def.float);
     if (this.mode === 'flight') this.checkFlightGround?.(input);
     else if (!this.grounded && wasGround && this.mode === 'ground') this.mode = 'air';
     this.regen(dt, !this.boosting && !this.guarding);
@@ -200,7 +200,7 @@ export class MeleeHero extends Hero {
       if (this.chargingHeavy) speed *= 0.3;
       const accel = this.grounded ? g.accel : g.airControl;
       const k = 1 - Math.exp(-accel * dt);
-      if (this.grounded || moving) {
+      if ((this.grounded || moving) && !this.action?.def.float) {
         this.vel.x += (w.x * speed - this.vel.x) * k;
         this.vel.z += (w.z * speed - this.vel.z) * k;
       }
@@ -330,7 +330,8 @@ export class MeleeHero extends Hero {
       frontal = v1.dot(this.facing(v2)) > -0.1;
     }
     const heavy = info.kind === 'heavy';
-    if (this.parryT > 0 && frontal && !heavy) {
+    // i raggi continui non si parano: la guardia li riduce soltanto
+    if (this.parryT > 0 && frontal && !heavy && info.kind !== 'beam') {
       this.perfectParry(info);
       return false;
     }
@@ -408,7 +409,9 @@ export class MeleeHero extends Hero {
         this.action.queued = true;
       } else if (!busy && this.dodgeT <= 0) {
         const alt = this.pos.y - this.groundY;
+        const airTarget = this.mode === 'flight' ? null : this.airComboTarget();
         if (this.mode === 'flight') this.flightAttack?.();
+        else if (airTarget) this.startAirCombo(airTarget, 0);
         else if (!this.grounded && alt > 2.2 && !this.diving) this.startDive();
         else this.startCombo(0);
       }
@@ -517,6 +520,91 @@ export class MeleeHero extends Hero {
     this.swing = null;
   }
 
+  // ================================================================ combo aerea
+  // In aria accanto a un nemico lanciato: tre colpi sospesi (niente gravità), l'ultimo lo
+  // schianta a terra con un'onda d'urto che colpisce chi sta vicino.
+  airComboTarget() {
+    if (this.grounded || this.mode === 'flight' || this.diving) return null;
+    const cy = this.pos.y + this.def.height * 0.55;
+    let best = null;
+    let bd = 4.5;
+    for (const t of this.game.combat.targets) {
+      if (!t.alive || t.state !== 'air' || t.flying) continue;
+      t.aimPoint(v2);
+      const d = Math.hypot(v2.x - this.pos.x, (v2.y - cy) * 1.3, v2.z - this.pos.z) - t.radius;
+      if (d < bd) { bd = d; best = t; }
+    }
+    return best;
+  }
+
+  startAirCombo(target, step = 0) {
+    const list = this.comboList();
+    const last = step >= 2;
+    const c = last ? list[list.length - 1] : list[step % Math.max(1, list.length - 1)];
+    this.comboReset = 0.95;
+    // l'eroe resta sospeso accanto al bersaglio, all'altezza del suo petto
+    const follow = () => {
+      if (!target.alive) { this.vel.multiplyScalar(0.85); return; }
+      v1.subVectors(target.position, this.pos);
+      const dy = target.position.y + target.height * 0.5 - (this.pos.y + this.def.height * 0.55);
+      v1.y = 0;
+      const d = v1.length();
+      if (d > 0.01) this.yaw = Math.atan2(v1.x, v1.z);
+      this.aimFacing = this.yaw;
+      const stop = target.radius + this.def.radius + 0.5;
+      const sp = clamp((d - stop) * 12, -6, 22);
+      if (d > 0.01) v1.divideScalar(d);
+      this.vel.x = v1.x * sp;
+      this.vel.z = v1.z * sp;
+      this.vel.y = clamp(dy * 10, -12, 14);
+    };
+    const hover = () => { this.vel.x *= 0.8; this.vel.z *= 0.8; this.vel.y *= 0.7; };
+    this.startAction({
+      name: `air${step + 1}`, melee: true, combo: true, float: true, cancelFrom: 2,
+      phases: [
+        { dur: 0.08, pose: c.wind, lambda: 26, update: follow },
+        { dur: 0.06, pose: c.strike, lambda: 46, enter() { this.beginSwing(c); this.airStrike(target, step, c, last); }, update: last ? hover : follow },
+        { dur: last ? 0.14 : 0.1, pose: c.strike, lambda: 18, update: hover },
+        { dur: last ? 0.16 : 0.12, pose: null, lambda: 10, enter() { this.endSwing(); }, update: hover },
+      ],
+      end() { this.endSwing(); },
+      next() {
+        if (this.grounded) return;
+        if (!last && target.alive && target.state === 'air') { this.startAirCombo(target, step + 1); return; }
+        const t = this.airComboTarget();
+        if (t) this.startAirCombo(t, 0);
+      },
+    });
+  }
+
+  airStrike(target, step, c, last) {
+    const g = this.game;
+    const fwd = this.facing(new THREE.Vector3());
+    const sp = this.strikePoint(c.joint || 'handR', new THREE.Vector3(), fwd);
+    if (!target.alive) { g.audio?.play('swing', this.pos); return; }
+    const m = this.def.melee;
+    const mass = target.def.mass || 1;
+    const dmg = (last ? m.damage[m.damage.length - 1] * 1.25 : m.damage[step % m.damage.length]) * this.damageMul;
+    // i primi colpi tengono il nemico sospeso, l'ultimo lo scaglia verso il basso
+    const knock = last ? fwd.clone().multiplyScalar(6 * mass).setY(-30 * mass) : fwd.clone().multiplyScalar(1.5 * mass).setY(8 * mass);
+    const res = g.combat.applyHit(target, {
+      damage: dmg, type: 'melee', source: 'hero', point: target.aimPoint(new THREE.Vector3()), knock, heavy: last, air: true,
+      move: `air${step + 1}`, hitstop: last ? COMBAT.HITSTOP_HEAVY : COMBAT.HITSTOP_LIGHT,
+    });
+    if (!res) return;
+    if (last) {
+      if (target.alive && !target.flying) {
+        target.setState('air');
+        target.vel.set(fwd.x * 5, -34, fwd.z * 5);
+      }
+      target.spiked = true;
+      g.vfx.sphere(sp, { color: new THREE.Color(0.9, 0.85, 0.75), radius: 2.6, duration: 0.25, opacity: 0.6 });
+      EventBus.emit(Events.CAMERA_SHAKE, { amount: 0.3 });
+    }
+    g.vfx.energyImpact(sp, c.impactColor || [2.6, 2.2, 1.8], last ? 1.2 : 0.6, fwd);
+    g.audio?.play('punch', this.pos, { heavy: last });
+  }
+
   // ================================================================ schianto aereo
   startDive() {
     const c = this.game.combat;
@@ -602,11 +690,13 @@ export class MeleeHero extends Hero {
             target.grabbed = true;
             v1.subVectors(target.position, this.pos).setY(0).normalize();
             side.set(v1.z, 0, -v1.x);
-            const d = 3.6 * (this.def.scale || 1);
-            const camPos = target.position.clone().addScaledVector(side, d).addScaledVector(v1, -1.2);
-            camPos.y = Math.max(target.position.y, this.pos.y) + 1.7 * (this.def.scale || 1);
+            // la distanza cresce con la taglia del bersaglio (il boss è alto quasi 6 m)
+            const big = (target.radius || 0.5) > 1.5;
+            const d = 3.6 * (this.def.scale || 1) + (big ? target.radius * 3.5 : 0);
+            const camPos = target.position.clone().addScaledVector(side, d).addScaledVector(v1, big ? -4 : -1.2);
+            camPos.y = Math.max(target.position.y, this.pos.y) + 1.7 * (this.def.scale || 1) + (big ? target.height * 0.25 : 0);
             const look = target.position.clone().lerp(this.pos, 0.5);
-            look.y += 1.2;
+            look.y += big ? target.height * 0.4 : 1.2;
             g.cameraRig.startCinematic(camPos, look, total + 0.45);
             F.onStart?.call(this, target);
           },

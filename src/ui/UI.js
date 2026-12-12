@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { EventBus, Events } from '../core/EventBus.js';
 import { GameState } from '../core/GameState.js';
 import { Settings } from '../core/Settings.js';
-import { QUALITY, HEROES, HERO_ORDER, COMMON_CONTROLS } from '../core/Constants.js';
+import { QUALITY, HEROES, HERO_ORDER, COMMON_CONTROLS, COMBAT } from '../core/Constants.js';
 import { icon } from './icons.js';
 
 // Colore ed emblema di ogni eroe nella schermata di selezione.
@@ -13,6 +13,9 @@ const HERO_LOOK = {
   thor: { color: '#8fb4ff', icon: 'lightning' },
   captain: { color: '#3d6be0', icon: 'shield' },
 };
+
+// Aggiorna un testo solo se cambia: evita di creare nodi nuovi a ogni fotogramma.
+const setText = (el, txt) => { if (el.textContent !== txt) el.textContent = txt; };
 
 const controlsHTML = (heroId) => [...(HEROES[heroId]?.controls || []), ...COMMON_CONTROLS].map(([k, v]) => `<b>${k}</b><span>${v}</span>`).join('');
 
@@ -37,6 +40,14 @@ export class UI {
         <div class="finisher-prompt hidden">F · FINISHER</div>
         <div class="crosshair"><div class="dot"></div></div>
         <div class="combo"><div class="n">0</div><div class="t">COMBO</div></div>
+        <div class="style-rank"><div class="sr-letter">D</div><div class="sr-label"></div><div class="sr-meter"><div class="fill"></div></div></div>
+        <div class="waypoint hidden"><div class="wp-icon"></div><div class="wp-dist"></div></div>
+        <div class="boss-bar hidden">
+          <div class="bb-head"><span class="bb-name"></span><span class="bb-title"></span><span class="bb-state"></span></div>
+          <div class="bb-track"><div class="ghost"></div><div class="fill"></div><div class="tick" style="left:66%"></div><div class="tick" style="left:33%"></div></div>
+          <div class="bb-phase"></div>
+        </div>
+        <div class="boss-card"></div>
         <div class="toast"></div>
         <div class="hero-panel">
           <div class="hero-name"></div>
@@ -94,7 +105,14 @@ export class UI {
       objective: $('.objective'), objText: $('.obj-text'), lock: $('.lock'), finisher: $('.finisher-prompt'),
       indicators: $('.indicators'), ebars: $('.ebars'), dmgDir: $('.dmg-dir'), crosshair: $('.crosshair'), hint: $('.hint'), fps: $('.fps'),
       endTitle: $('.end-title'), endSub: $('.end-sub'), endStats: $('.end-stats'),
+      style: $('.style-rank'), styleLetter: $('.sr-letter'), styleLabel: $('.sr-label'), styleMeter: $('.sr-meter .fill'),
+      waypoint: $('.waypoint'), wpDist: $('.wp-dist'),
+      bossBar: $('.boss-bar'), bossName: $('.bb-name'), bossTitle: $('.bb-title'), bossState: $('.bb-state'), bossPhase: $('.bb-phase'),
+      bossFill: $('.bb-track .fill'), bossGhost: $('.bb-track .ghost'), bossCard: $('.boss-card'),
     };
+    this.boss = null;
+    this.waypoint = null;
+    this.styleShown = '';
     this.abilityEls = [];
     this.indicatorEls = [];
     this.ebarEls = [];
@@ -135,6 +153,10 @@ export class UI {
     });
     EventBus.on(Events.COMBO_CHANGED, ({ combo }) => this.setCombo(combo));
     EventBus.on(Events.HIT, ({ source }) => { if (source === 'hero') { this.hitT = 0.12; } });
+    EventBus.on(Events.BOSS_BAR, ({ boss }) => this.setBoss(boss));
+    EventBus.on(Events.BOSS_TITLE, ({ name, title }) => this.bossTitleCard(name, title));
+    EventBus.on(Events.UI_WAYPOINT, ({ pos }) => { this.waypoint = pos ? pos.clone() : null; });
+    EventBus.on(Events.STYLE_RANK, ({ rank, up }) => { if (up) this.bumpStyle(rank); });
   }
 
   action(a) {
@@ -163,6 +185,10 @@ export class UI {
 
   onStart() {
     this.show('hud');
+    this.setBoss(null);
+    this.waypoint = null;
+    this.el.bossCard.innerHTML = '';
+    this.styleShown = '';
     const hero = this.game.hero;
     this.el.heroName.innerHTML = `${hero.def.name}<small>${hero.def.tagline || ''}</small>`;
     this.buildAbilities(hero);
@@ -193,7 +219,8 @@ export class UI {
     this.el.endSub.textContent = victory ? 'LA CITTÀ È SALVA' : 'GLI INVASORI AVANZANO';
     const s = GameState;
     this.el.endStats.innerHTML = `<span>Punteggio</span><span>${s.score}</span><span>Nemici sconfitti</span><span>${s.kills}</span>
-      <span>Combo massima</span><span>${s.bestCombo}</span><span>Ondate</span><span>${s.wave}/${s.totalWaves || '-'}</span>`;
+      <span>Combo massima</span><span>${s.bestCombo}</span><span>Rango di stile migliore</span><span>${s.bestRank || 'D'}</span>
+      <span>Ondate</span><span>${s.wave}/${s.totalWaves || '-'}</span>`;
   }
 
   toast(title, subtitle = '') {
@@ -211,6 +238,91 @@ export class UI {
     this.el.comboN.classList.remove('bump');
     void this.el.comboN.offsetWidth;
     this.el.comboN.classList.add('bump');
+  }
+
+  // ---------------------------------------------------------------- boss
+  setBoss(boss) {
+    this.boss = boss || null;
+    this.el.bossBar.classList.toggle('hidden', !this.boss);
+    if (!this.boss) return;
+    this.el.bossName.textContent = boss.def.name;
+    this.el.bossTitle.textContent = boss.def.title || '';
+    this.el.bossBar.classList.remove('enter');
+    void this.el.bossBar.offsetWidth;
+    this.el.bossBar.classList.add('enter');
+  }
+
+  bossTitleCard(name, title) {
+    this.el.bossCard.innerHTML = `<div class="show"><div class="bc-line"></div><div class="bc-name">${name}</div><div class="bc-title">${title || ''}</div><div class="bc-line"></div></div>`;
+  }
+
+  updateBossBar() {
+    const b = this.boss;
+    if (!b) return;
+    if (!b.alive && b.state !== 'dying') { this.setBoss(null); return; }
+    const k = Math.max(0, b.hp / b.maxHpNow);
+    this.el.bossFill.style.transform = `scaleX(${k})`;
+    this.el.bossGhost.style.transform = `scaleX(${k})`;
+    const st = b.state === 'dying' ? 'SCONFITTO' : b.shielded ? 'SCUDO ATTIVO' : b.state === 'stun' ? 'STORDITO' : b.state === 'kneel' ? 'IN GINOCCHIO · F' : b.enraged ? 'INFURIATO' : '';
+    setText(this.el.bossState, st);
+    this.el.bossBar.classList.toggle('shielded', !!b.shielded);
+    this.el.bossBar.classList.toggle('stunned', b.state === 'stun' || b.state === 'kneel');
+    this.el.bossBar.classList.toggle('enraged', !!b.enraged);
+    setText(this.el.bossPhase, `FASE ${b.phaseN || 1}/3`);
+  }
+
+  // Indicatore dell'obiettivo: segue il punto nel mondo e resta sui bordi quando è fuori schermo.
+  updateWaypoint() {
+    const wp = this.waypoint;
+    const hero = this.game.hero;
+    this.el.waypoint.classList.toggle('hidden', !wp || !hero);
+    if (!wp || !hero) return;
+    const v = this.v.copy(wp).project(this.game.camera);
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    let x = v.x;
+    let y = v.y;
+    const behind = v.z > 1;
+    if (behind) { x = -x; y = -y; }
+    const m = 0.86;
+    const off = behind || Math.abs(x) > m || Math.abs(y) > m;
+    if (off) {
+      const s = m / Math.max(Math.abs(x), Math.abs(y), 1e-3);
+      x *= s;
+      y *= s;
+      if (behind && Math.abs(y) < m) y = -m; // dietro la camera: mostra l'indicatore in basso
+    }
+    this.el.waypoint.classList.toggle('edge', off);
+    this.el.waypoint.style.left = `${(x * 0.5 + 0.5) * W}px`;
+    this.el.waypoint.style.top = `${(-y * 0.5 + 0.5) * H}px`;
+    const d = Math.round(Math.hypot(wp.x - hero.pos.x, wp.z - hero.pos.z));
+    setText(this.el.wpDist, `${d} m`);
+  }
+
+  // ---------------------------------------------------------------- rango di stile
+  bumpStyle(rank) {
+    this.el.styleLetter.classList.remove('bump');
+    void this.el.styleLetter.offsetWidth;
+    this.el.styleLetter.classList.add('bump');
+    if (rank === 'S' || rank === 'A') this.game.audio?.play('ui');
+  }
+
+  updateStyle() {
+    const ranks = COMBAT.STYLE_RANKS;
+    const style = GameState.style || 0;
+    let i = 0;
+    while (i < ranks.length - 1 && style >= ranks[i + 1].min) i++;
+    const r = ranks[i];
+    const next = ranks[i + 1];
+    const frac = next ? (style - r.min) / (next.min - r.min) : Math.min(1, (style - r.min) / (COMBAT.STYLE_MAX - r.min));
+    this.el.style.classList.toggle('on', style > 15);
+    if (this.styleShown !== r.rank) {
+      this.styleShown = r.rank;
+      this.el.styleLetter.textContent = r.rank;
+      this.el.styleLabel.textContent = r.label;
+      this.el.style.style.setProperty('--sc', r.color);
+    }
+    this.el.styleMeter.style.transform = `scaleX(${Math.max(0, Math.min(1, frac))})`;
   }
 
   project(worldPos) {
@@ -233,7 +345,7 @@ export class UI {
       const max = a.ab.max || 1;
       const k = Math.min(1, cd / max);
       a.cd.style.transform = `scaleY(${k})`;
-      a.cdt.textContent = cd > 0.05 ? Math.ceil(cd) : '';
+      setText(a.cdt, cd > 0.05 ? String(Math.ceil(cd)) : '');
       const avail = a.ab.available ? a.ab.available() : true;
       a.el.classList.toggle('unavailable', !avail);
       const ready = cd <= 0.05 && avail;
@@ -251,9 +363,9 @@ export class UI {
     this.hitT = Math.max(0, this.hitT - realDt);
     this.el.crosshair.classList.toggle('hit', this.hitT > 0);
 
-    this.el.wave.textContent = GameState.totalWaves ? `Ondata ${GameState.wave}/${GameState.totalWaves}` : '';
-    this.el.enemies.textContent = GameState.enemiesAlive ? `Nemici: ${GameState.enemiesAlive}` : '';
-    this.el.score.textContent = `Punti ${GameState.score}`;
+    setText(this.el.wave, GameState.totalWaves ? `Ondata ${GameState.wave}/${GameState.totalWaves}` : '');
+    setText(this.el.enemies, GameState.enemiesAlive ? `Nemici: ${GameState.enemiesAlive}` : '');
+    setText(this.el.score, `Punti ${GameState.score}`);
 
     // Bersaglio agganciato e prompt finisher
     const combat = this.game.combat;
@@ -274,8 +386,11 @@ export class UI {
 
     this.updateIndicators(combat);
     this.updateEnemyBars();
+    this.updateBossBar();
+    this.updateWaypoint();
+    this.updateStyle();
     this.updateDamageDirs(realDt);
-    if (!this.el.fps.classList.contains('hidden')) this.el.fps.textContent = `${Math.round(this.game.fps)} fps`;
+    if (!this.el.fps.classList.contains('hidden')) setText(this.el.fps, `${Math.round(this.game.fps)} fps`);
   }
 
   // Barre della vita sopra i nemici feriti (vicini e inquadrati); il Bruto ha una barra grande.
@@ -284,7 +399,7 @@ export class UI {
     const cam = this.game.camera.position;
     const shown = [];
     for (const e of list) {
-      if (!e.alive || e.state === 'spawn') continue;
+      if (!e.alive || e.state === 'spawn' || e.isBoss) continue;
       if (e.hp >= e.maxHpNow && e.type !== 'brute') continue;
       if (e.position.distanceToSquared(cam) > 70 * 70) continue;
       shown.push(e);
@@ -304,7 +419,7 @@ export class UI {
       if (p.behind) { b.d.style.display = 'none'; return; }
       b.d.style.display = 'block';
       b.d.classList.toggle('big', e.type === 'brute');
-      b.name.textContent = e.type === 'brute' ? e.def.name : '';
+      setText(b.name, e.type === 'brute' ? e.def.name : '');
       b.d.style.left = `${p.x}px`;
       b.d.style.top = `${p.y}px`;
       b.fill.style.transform = `scaleX(${Math.max(0, e.hp / e.maxHpNow)})`;

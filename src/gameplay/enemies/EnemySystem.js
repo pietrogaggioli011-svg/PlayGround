@@ -2,7 +2,7 @@
 // turni d'attacco (pochi nemici colpiscono insieme: combattimento leggibile), separazione tra i
 // nemici, vittoria a fine ondate. Aggiorna GameState per HUD, musica e test.
 import * as THREE from 'three';
-import { WAVES, COMBAT } from '../../core/Constants.js';
+import { WAVES, COMBAT, BOSS_ARENA } from '../../core/Constants.js';
 import { EventBus, Events } from '../../core/EventBus.js';
 import { GameState } from '../../core/GameState.js';
 import { Settings } from '../../core/Settings.js';
@@ -11,15 +11,17 @@ import { Grunt } from './Grunt.js';
 import { Gunner } from './Gunner.js';
 import { Drone } from './Drone.js';
 import { Brute } from './Brute.js';
+import { Warlord } from './Warlord.js';
+import { BossArena } from './BossArena.js';
 
-const CLASSES = { grunt: Grunt, gunner: Gunner, drone: Drone, brute: Brute };
+const CLASSES = { grunt: Grunt, gunner: Gunner, drone: Drone, brute: Brute, warlord: Warlord };
 const PORTAL_C = new THREE.Color(1.3, 0.45, 2.2);
 const tmp = new THREE.Vector3();
 
 export class EnemySystem {
   constructor(game) {
     this.game = game;
-    this.pool = { grunt: [], gunner: [], drone: [], brute: [] };
+    this.pool = { grunt: [], gunner: [], drone: [], brute: [], warlord: [] };
     this.list = []; // nemici attivi
     this.tokens = 0;
     this.maxTokens = 2;
@@ -29,6 +31,9 @@ export class EnemySystem {
     this.state = 'idle'; // idle | intro | spawning | cleared | done
     this.timer = 0;
     this.enabled = true; // false per test/allenamento libero
+    this.arena = new BossArena(game);
+    this.arenaRadius = BOSS_ARENA.radius;
+    this.boss = null;
     EventBus.on(Events.GAME_START, () => this.begin());
     EventBus.on(Events.ENEMY_KILLED, (e) => this.onKilled(e));
   }
@@ -58,6 +63,7 @@ export class EnemySystem {
     const h = this.game.hero;
     const yaw = h ? Math.atan2(h.pos.x - pos.x, h.pos.z - pos.z) : 0;
     e.activate(pos, yaw, opts);
+    e.isMinion = !!opts.minion;
     this.list.push(e);
     GameState.enemiesAlive = this.aliveCount();
     EventBus.emit(Events.ENEMY_SPAWNED, { enemy: e });
@@ -80,6 +86,7 @@ export class EnemySystem {
     const w = this.waves[i];
     this.waveIndex = i;
     GameState.wave = i + 1;
+    if (w.boss) { this.startBossWave(i, w); return; }
     const q = [];
     for (const [type, count] of Object.entries(w.spawns)) for (let k = 0; k < count; k++) q.push(type);
     // ordine: mischiati, i bruti arrivano a metà ondata
@@ -97,6 +104,71 @@ export class EnemySystem {
     EventBus.emit(Events.UI_OBJECTIVE, { text: `Sconfiggi gli invasori · ondata ${i + 1}/${this.waves.length}` });
   }
 
+  // ---------------------------------------------------------------- boss
+  // Ondata del boss: l'eroe raggiunge l'arena (colonna di luce), poi si alza la barriera e arriva il boss.
+  startBossWave(i, w) {
+    this.state = 'travel';
+    this.bossType = w.boss;
+    this.arena.showBeacon(true);
+    const c = this.arena.center();
+    EventBus.emit(Events.WAVE_START, { index: i, title: w.title, boss: true });
+    EventBus.emit(Events.UI_TOAST, { title: 'Ultima battaglia', subtitle: w.title });
+    EventBus.emit(Events.UI_OBJECTIVE, { text: 'Raggiungi l\'arena: segui la colonna di luce' });
+    EventBus.emit(Events.UI_WAYPOINT, { pos: c.setY(3) });
+  }
+
+  beginBoss(opts = {}) {
+    const c = this.arena.center();
+    this.state = 'boss';
+    this.arena.showBeacon(false);
+    this.arena.raiseWall(true);
+    EventBus.emit(Events.UI_WAYPOINT, { pos: null });
+    EventBus.emit(Events.UI_OBJECTIVE, { text: '' });
+    c.y = this.game.collision.groundHeight(c.x, c.z, 0.5);
+    this.boss = this.spawn(this.bossType || 'warlord', c, { arena: c.clone(), intro: opts.intro, spawnDur: 0 });
+    this.maxTokens = 2;
+    return this.boss;
+  }
+
+  // Servitori evocati dal boss: portali attorno al centro dell'arena.
+  summon(spawns, center) {
+    const ground = [];
+    const air = [];
+    for (const [type, n] of Object.entries(spawns)) for (let k = 0; k < n; k++) (type === 'drone' ? air : ground).push(type);
+    const groups = [];
+    for (let k = 0; k < ground.length; k += 3) groups.push(ground.slice(k, k + 3));
+    if (air.length) groups.push(air);
+    const a0 = Math.random() * Math.PI * 2;
+    groups.forEach((types, k) => {
+      const a = a0 + (k / groups.length) * Math.PI * 2;
+      const p = new THREE.Vector3(center.x + Math.cos(a) * 17, 0, center.z + Math.sin(a) * 17);
+      if (types[0] === 'drone') p.y = rand(9, 13);
+      else p.y = this.game.collision.groundHeight(p.x, p.z, 0.5);
+      this.openPortal(p, types, { minion: true });
+    });
+  }
+
+  minionsAlive() {
+    let n = 0;
+    for (const p of this.portals) if (p.minion) n += p.types.length;
+    for (const e of this.list) if (e.alive && e.isMinion) n++;
+    return n;
+  }
+
+  killMinions() {
+    this.portals = this.portals.filter((p) => !p.minion);
+    for (const e of [...this.list]) if (e.alive && e.isMinion) e.die({ damage: 0 }, tmp.set(0, 2, 0));
+  }
+
+  bossDefeated() {
+    this.state = 'bossDown';
+    this.timer = 4.5;
+    this.boss = null;
+    this.arena.raiseWall(false);
+    this.killMinions();
+    EventBus.emit(Events.UI_OBJECTIVE, { text: '' });
+  }
+
   // Sceglie un punto d'arrivo: incrocio a media distanza dall'eroe.
   portalPoint(type) {
     const h = this.game.hero;
@@ -112,7 +184,7 @@ export class EnemySystem {
     return p;
   }
 
-  openPortal(pos, types) {
+  openPortal(pos, types, opts = {}) {
     const g = this.game;
     const h = g.hero;
     const normal = tmp.set(h.pos.x - pos.x, 0, h.pos.z - pos.z).normalize().clone();
@@ -126,7 +198,7 @@ export class EnemySystem {
     g.vfx.flash(center, 0xb070ff, 30, 22, 0.5);
     g.vfx.emit({ pos: center, count: 40, speed: [3, 10], life: [0.4, 0.9], size: [0.15, 0.35], color: [1.6, 0.6, 2.6], color2: [0.5, 0.1, 1.2], drag: 2 });
     g.audio?.play('portal', center);
-    this.portals.push({ pos: center, normal, t: 0, types: [...types], spawnT: 0.35 });
+    this.portals.push({ pos: center, normal, t: 0, types: [...types], spawnT: 0.35, minion: !!opts.minion });
   }
 
   updatePortals(dt) {
@@ -143,7 +215,7 @@ export class EnemySystem {
         const type = p.types.shift();
         const pos = p.pos.clone();
         if (type !== 'drone') { pos.y = g.collision.groundHeight(pos.x, pos.z, 0.5); pos.x += rand(-1.5, 1.5); pos.z += rand(-1.5, 1.5); }
-        this.spawn(type, pos);
+        this.spawn(type, pos, { minion: p.minion });
         g.vfx.emit({ pos: p.pos, count: 16, speed: [4, 9], life: [0.3, 0.6], size: [0.15, 0.3], color: [1.6, 0.6, 2.6], drag: 2 });
         p.spawnT = 0.45;
       }
@@ -153,7 +225,9 @@ export class EnemySystem {
 
   update(dt) {
     const g = this.game;
+    this.arena.update(dt);
     for (const e of this.list) e.update(dt);
+    this.arena.confine(g.hero);
     this.separate();
     // rimuove i nemici disattivati (restano nel pool)
     for (let i = this.list.length - 1; i >= 0; i--) if (!this.list[i].active) this.list.splice(i, 1);
@@ -181,6 +255,11 @@ export class EnemySystem {
         } else this.timer = 0.5;
       }
       if (!this.queue.length && !this.portals.length && GameState.enemiesAlive === 0) this.waveCleared();
+    } else if (this.state === 'travel') {
+      const c = this.arena.center();
+      if (Math.hypot(g.hero.pos.x - c.x, g.hero.pos.z - c.z) < BOSS_ARENA.trigger) this.beginBoss();
+    } else if (this.state === 'bossDown' && this.timer <= 0) {
+      this.victory();
     } else if (this.state === 'cleared' && this.timer <= 0) {
       if (this.waveIndex + 1 < this.waves.length) this.startWave(this.waveIndex + 1);
       else this.victory();
@@ -203,9 +282,10 @@ export class EnemySystem {
   }
 
   onKilled({ enemy }) {
-    if (!(enemy instanceof Grunt || enemy instanceof Gunner || enemy instanceof Drone || enemy instanceof Brute)) return;
+    if (!(enemy instanceof Grunt || enemy instanceof Gunner || enemy instanceof Drone || enemy instanceof Brute || enemy instanceof Warlord)) return;
     GameState.kills++;
     this.game.combat.addScore(enemy.def.score);
+    if (enemy.isBoss) { this.bossDefeated(); return; }
     // ultimo nemico dell'ondata: rallentatore cinematografico
     const remaining = this.queue.length + this.portals.reduce((n, p) => n + p.types.length, 0) + this.aliveCount();
     if (this.state === 'spawning' && remaining === 0) {
@@ -256,6 +336,10 @@ export class EnemySystem {
   reset() {
     for (const e of this.list) e.deactivate();
     this.list.length = 0;
+    this.arena.reset();
+    this.boss = null;
+    EventBus.emit(Events.BOSS_BAR, { boss: null });
+    EventBus.emit(Events.UI_WAYPOINT, { pos: null });
     this.queue.length = 0;
     this.portals.length = 0;
     this.tokens = 0;

@@ -1,5 +1,5 @@
 // Combattimento condiviso: registro bersagli, aggancio, assistenza alla mira, danni (singolo, area,
-// raggio, arco corpo a corpo), combo e punteggio. Eroi e nemici passano tutti da qui.
+// raggio, arco corpo a corpo), combo, rango di stile e punteggio. Eroi e nemici passano tutti da qui.
 import * as THREE from 'three';
 import { COMBAT } from '../core/Constants.js';
 import { EventBus, Events } from '../core/EventBus.js';
@@ -19,9 +19,16 @@ export class CombatSystem {
     this.lockTarget = null;
     this.finisherCandidate = null;
     this.hit = {};
+    this.clock = 0;
+    this.recentMoves = [];
+    this.lastStyle = { key: '', t: -1 };
     EventBus.on(Events.ENEMY_KILLED, ({ enemy }) => {
       if (this.lockTarget === enemy) this.lockTarget = this.bestTarget(enemy.position, 25) || null;
     });
+    // il rango di stile premia la varietà e cala quando l'eroe viene colpito
+    EventBus.on(Events.HERO_DAMAGED, ({ amount }) => { if (amount > 0) this.loseStyle(COMBAT.STYLE_HIT_PENALTY * clamp(amount / 20, 0.25, 1)); });
+    EventBus.on(Events.HERO_PARRY, () => this.addStyle(70));
+    EventBus.on(Events.HERO_PERFECT_DODGE, () => this.addStyle(45));
   }
 
   register(t) { this.targets.push(t); }
@@ -141,9 +148,62 @@ export class CombatSystem {
     EventBus.emit(Events.HIT, { source: hit.source || 'hero', target, hit, point: hit.point || target.aimPoint(new THREE.Vector3()), killed: res.killed, damage: res.damage });
     if ((hit.source || 'hero') === 'hero') {
       this.addCombo();
+      this.styleFromHit(target, hit, res);
       if (hit.hitstop) EventBus.emit(Events.HITSTOP, { duration: hit.hitstop });
     }
     return res;
+  }
+
+  // ---------- Rango di stile ----------
+  // Ogni colpo vale punti: di più se pesante, aereo, una finisher o un contrattacco; ripetere
+  // sempre la stessa mossa rende sempre meno, cambiarla dà un bonus.
+  styleFromHit(target, hit, res) {
+    const action = this.game.hero?.action?.def.name;
+    const key = hit.move || action || hit.type || 'hit';
+    let pts = hit.finisher ? 160 : hit.heavy ? 22 : 12;
+    if (key === 'counter') pts += 40;
+    if (hit.air || target.state === 'air') pts += 10;
+    if (res.killed) pts += 14;
+    // più bersagli dello stesso colpo nello stesso istante: solo il primo vale pieno
+    if (this.lastStyle.key === key && this.clock - this.lastStyle.t < 0.06) pts *= 0.3;
+    else {
+      const used = this.recentMoves.filter((m) => m === key).length;
+      pts *= used === 0 ? 1.5 : Math.max(0.3, 1 - used * 0.2);
+      this.recentMoves.push(key);
+      if (this.recentMoves.length > 6) this.recentMoves.shift();
+    }
+    this.lastStyle.key = key;
+    this.lastStyle.t = this.clock;
+    this.addStyle(pts);
+  }
+
+  addStyle(pts) {
+    GameState.style = Math.min(COMBAT.STYLE_MAX, (GameState.style || 0) + pts);
+    this.updateRank();
+  }
+
+  loseStyle(frac) {
+    GameState.style = (GameState.style || 0) * (1 - frac);
+    this.updateRank();
+  }
+
+  rankIndex(style) {
+    const R = COMBAT.STYLE_RANKS;
+    let i = 0;
+    while (i < R.length - 1 && style >= R[i + 1].min) i++;
+    return i;
+  }
+
+  styleRank() { return COMBAT.STYLE_RANKS[this.rankIndex(GameState.style || 0)]; }
+
+  updateRank() {
+    const R = COMBAT.STYLE_RANKS;
+    const i = this.rankIndex(GameState.style || 0);
+    const prev = R.findIndex((r) => r.rank === GameState.styleRank);
+    if (R[i].rank === GameState.styleRank) return;
+    GameState.styleRank = R[i].rank;
+    if (i > R.findIndex((r) => r.rank === (GameState.bestRank || 'D'))) GameState.bestRank = R[i].rank;
+    EventBus.emit(Events.STYLE_RANK, { rank: R[i].rank, label: R[i].label, color: R[i].color, up: i > prev });
   }
 
   // Danno ad area con attenuazione e spinta radiale.
@@ -237,7 +297,7 @@ export class CombatSystem {
   }
 
   addScore(points) {
-    GameState.score += Math.round(points * (1 + Math.min(GameState.combo, 50) * 0.04));
+    GameState.score += Math.round(points * (1 + Math.min(GameState.combo, 50) * 0.04) * this.styleRank().mul);
   }
 
   // Nemici fuori dall'inquadratura (per le frecce dell'HUD).
@@ -260,6 +320,12 @@ export class CombatSystem {
     const hero = this.game.hero;
     const input = this.game.input;
     if (!hero) return;
+    this.clock += dt;
+    // lo stile cala col tempo (più lentamente mentre la combo è attiva)
+    if (GameState.style > 0) {
+      GameState.style = Math.max(0, GameState.style - COMBAT.STYLE_DECAY * dt * (GameState.combo > 0 ? 0.5 : 1));
+      this.updateRank();
+    }
     if (input.wasPressed('lock')) this.toggleLock();
     if (this.lockTarget && input.wheel) this.cycleLock(input.wheel > 0 ? 1 : -1);
     if (this.lockTarget && (!this.lockTarget.alive || this.lockTarget.position.distanceTo(hero.pos) > COMBAT.LOCK_RANGE * 1.3)) this.lockTarget = null;
@@ -279,5 +345,8 @@ export class CombatSystem {
   reset() {
     this.lockTarget = null;
     this.finisherCandidate = null;
+    this.recentMoves.length = 0;
+    this.lastStyle.key = '';
+    this.clock = 0;
   }
 }

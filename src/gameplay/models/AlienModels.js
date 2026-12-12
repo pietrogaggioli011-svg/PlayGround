@@ -11,11 +11,16 @@ export const ALIEN_GLOW = {
   gunner: [0.5, 2.6, 1.3],
   brute: [2.8, 0.45, 0.25],
   drone: [1.5, 0.6, 2.8],
+  warlord: [2.4, 0.55, 2.8],
 };
 
 export const BRUTE_DIMS = {
   hipsY: 1.5, spine: 0.2, chest: 0.36, neck: 0.5, head: 0.02, shoulderX: 0.56, shoulderY: 0.34,
   uArm: 0.5, fArm: 0.5, hipX: 0.22, thigh: 0.64, shin: 0.66,
+};
+export const WARLORD_DIMS = {
+  hipsY: 1.5, spine: 0.22, chest: 0.38, neck: 0.52, head: 0.04, shoulderX: 0.6, shoulderY: 0.36,
+  uArm: 0.52, fArm: 0.52, hipX: 0.24, thigh: 0.66, shin: 0.66,
 };
 export const GRUNT_DIMS = { hipsY: 0.98, shoulderX: 0.24, uArm: 0.32, fArm: 0.31, thigh: 0.45, shin: 0.47 };
 
@@ -146,6 +151,72 @@ function bruteParts() {
   return P;
 }
 
+// ---------------------------------------------------------------- Kragor, signore della guerra (boss)
+// Silhouette leggibile da lontano: corona di corna, spallacci con punte, nucleo luminoso nel petto
+// (punto debole), lama d'energia sul braccio destro e artiglio con sfera sul sinistro.
+function warlordParts() {
+  const P = new PartList();
+  P.add('hips', rb(0.68, 0.32, 0.48, 0.08), 'armor');
+  P.add('hips', rb(0.7, 0.06, 0.5, 0.02), 'trim', [0, 0.1, 0]);
+  for (const z of [1, -1]) {
+    P.add('hips', rb(0.4, 0.72, 0.06, 0.03), 'armor', [0, -0.4, z * 0.25], [z * 0.08, 0, 0]);
+    P.add('hips', rb(0.06, 0.5, 0.07, 0.02), 'glow', [0, -0.36, z * 0.29], [z * 0.08, 0, 0]);
+  }
+  P.add('spine', rb(0.6, 0.38, 0.46, 0.1), 'skin', [0, 0.14, 0]);
+  P.add('chest', rb(1.12, 0.72, 0.74, 0.16), 'armor', [0, 0.26, 0.02]);
+  P.add('chest', sph(0.19, 16, 12), 'glow', [0, 0.27, 0.36]);
+  P.add('chest', new THREE.TorusGeometry(0.24, 0.05, 8, 24), 'trim', [0, 0.27, 0.37]);
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * Math.PI * 2;
+    P.add('chest', cone(0.045, 0.16, 4), 'trim', [Math.cos(a) * 0.31, 0.27 + Math.sin(a) * 0.31, 0.37], [Math.PI / 2, 0, 0]);
+  }
+  P.add('chest', cyl(0.3, 0.38, 0.16, 12), 'armor', [0, 0.62, 0.0]); // collare
+  for (let k = 0; k < 3; k++) P.add('chest', cone(0.09, 0.6 - k * 0.1, 5), 'trim', [0, 0.5 - k * 0.2, -0.4], [-1.9, 0, 0]);
+  for (const s of [-1, 1]) {
+    P.add('chest', rb(0.6, 0.3, 0.72, 0.1), 'armor', [s * 0.6, 0.56, 0], [0, 0, s * -0.32]);
+    P.add('chest', rb(0.62, 0.05, 0.74, 0.02), 'trim', [s * 0.6, 0.48, 0], [0, 0, s * -0.32]);
+    for (let k = 0; k < 4; k++) P.add('chest', cone(0.07, 0.42 - k * 0.04, 5), 'trim', [s * (0.52 + k * 0.1), 0.74, -0.2 + k * 0.13], [0, 0, s * -0.45]);
+    P.add('chest', rb(0.12, 0.34, 0.05, 0.02), 'glow', [s * 0.26, 0.24, -0.38]);
+  }
+  P.add('neck', cyl(0.17, 0.24, 0.26, 10), 'skin', [0, -0.02, 0.06]);
+  P.add('head', sph(0.21, 16, 12), 'skin', [0, 0.06, 0.12], [0, 0, 0], [1.1, 0.95, 1.15]);
+  P.add('head', rb(0.34, 0.14, 0.28, 0.05), 'armor', [0, 0.16, 0.1]);
+  P.add('head', rb(0.3, 0.12, 0.2, 0.05), 'armor', [0, -0.08, 0.2]); // mascella corazzata
+  for (const s of [-1, 1]) P.add('head', rb(0.09, 0.035, 0.03, 0.01), 'glow', [s * 0.08, 0.07, 0.35], [0, 0, s * -0.25]);
+  // corona di corna
+  for (let k = 0; k < 5; k++) {
+    const a = (k - 2) * 0.42;
+    P.add('head', cone(0.045, 0.32 + (k === 2 ? 0.12 : 0), 5), 'trim', [Math.sin(a) * 0.16, 0.3, 0.06 + Math.cos(a) * 0.05], [-0.25, 0, -a * 0.8]);
+  }
+  for (const s of [-1, 1]) {
+    P.add('head', cone(0.08, 0.6, 6), 'armor', [s * 0.24, 0.24, 0.0], [-0.6, 0, s * -1.1]);
+    P.add('head', cone(0.05, 0.36, 6), 'trim', [s * 0.48, 0.44, -0.18], [-1.2, 0, s * -0.4]);
+  }
+  for (const side of ['L', 'R']) {
+    P.add(`uArm${side}`, cap(0.18, 0.32, 10), 'skin', [0, -0.26, 0]);
+    P.add(`uArm${side}`, rb(0.42, 0.32, 0.42, 0.08), 'armor', [0, -0.08, 0]);
+    P.add(`fArm${side}`, cap(0.19, 0.3, 10), 'skin', [0, -0.22, 0]);
+    P.add(`fArm${side}`, rb(0.46, 0.38, 0.46, 0.08), 'armor', [0, -0.3, 0]);
+    P.add(`fArm${side}`, rb(0.04, 0.28, 0.04, 0.01), 'glow', [0, -0.3, 0.24]);
+    P.add(`hand${side}`, rb(0.4, 0.34, 0.38, 0.1), 'armor', [0, -0.16, 0]);
+  }
+  // braccio destro: lama d'energia montata sull'avambraccio (prosegue oltre il pugno)
+  P.add('handR', rb(0.1, 1.9, 0.36, 0.03), 'armor', [0, -1.0, -0.02]);
+  P.add('handR', rb(0.05, 1.95, 0.46, 0.02), 'glow', [0, -1.04, 0.06]);
+  P.add('handR', cone(0.18, 0.5, 4), 'glow', [0, -2.2, 0.06], [Math.PI, Math.PI / 4, 0], [0.4, 1, 1.4]);
+  // braccio sinistro: artiglio con sfera del vuoto
+  for (let c = -1; c <= 1; c++) P.add('handL', cone(0.05, 0.26, 5), 'trim', [c * 0.12, -0.3, 0.16], [Math.PI * 0.85, 0, 0]);
+  P.add('handL', sph(0.15, 14, 10), 'glow', [0, -0.26, 0.24]);
+  for (const side of ['L', 'R']) {
+    P.add(`thigh${side}`, cap(0.18, 0.44, 10), 'skin', [0, -0.32, 0]);
+    P.add(`thigh${side}`, rb(0.36, 0.42, 0.14, 0.05), 'armor', [0, -0.3, 0.13]);
+    P.add(`shin${side}`, cap(0.17, 0.44, 10), 'armor', [0, -0.32, 0]);
+    P.add(`shin${side}`, cone(0.07, 0.3, 5), 'trim', [0, 0.02, 0.2], [Math.PI / 2 - 0.4, 0, 0]);
+    P.add(`foot${side}`, rb(0.34, 0.16, 0.5, 0.06), 'armor', [0, -0.05, 0.08]);
+  }
+  return P;
+}
+
 // ---------------------------------------------------------------- Drone volante
 function droneParts() {
   const P = new PartList();
@@ -162,7 +233,9 @@ function droneParts() {
   return P;
 }
 
-const BUILDERS = { grunt: gruntParts, gunner: gunnerParts, brute: bruteParts, drone: droneParts };
+const BUILDERS = { grunt: gruntParts, gunner: gunnerParts, brute: bruteParts, drone: droneParts, warlord: warlordParts };
+const SKIN = { brute: 0x4a2633, warlord: 0x2c1a33 };
+const ARMOR = { brute: 0x2f2a2c, warlord: 0x1d1922 };
 const CACHE = {};
 const SHARED = {};
 
@@ -177,8 +250,8 @@ export function buildAlien(type) {
   const baked = CACHE[type];
   const glowBase = new THREE.Color(...ALIEN_GLOW[type]);
   const mats = {
-    skin: new THREE.MeshStandardMaterial({ color: type === 'brute' ? 0x4a2633 : 0x3a2347, roughness: 0.62, metalness: 0.08 }),
-    armor: new THREE.MeshStandardMaterial({ color: type === 'brute' ? 0x2f2a2c : 0x262a33, metalness: 0.78, roughness: 0.36 }),
+    skin: new THREE.MeshStandardMaterial({ color: SKIN[type] ?? 0x3a2347, roughness: 0.62, metalness: 0.08 }),
+    armor: new THREE.MeshStandardMaterial({ color: ARMOR[type] ?? 0x262a33, metalness: 0.78, roughness: 0.36 }),
     trim: shared().trim,
     glow: new THREE.MeshBasicMaterial({ color: glowBase.clone() }),
   };
@@ -189,8 +262,16 @@ export function buildAlien(type) {
     for (const b of baked) body.add(new THREE.Mesh(b.geo, mats[b.mat]));
     return { root, body, rig: null, mats, glowBase };
   }
-  const rig = new HumanoidRig(type === 'brute' ? BRUTE_DIMS : GRUNT_DIMS);
+  const rig = new HumanoidRig(type === 'brute' ? BRUTE_DIMS : type === 'warlord' ? WARLORD_DIMS : GRUNT_DIMS);
   for (const b of baked) rig.j[b.joint].add(new THREE.Mesh(b.geo, mats[b.mat]));
+  if (type === 'warlord') {
+    // il boss è un umanoide ingrandito: un gruppo intermedio scala tutto (bacino compreso) dai piedi
+    const scaler = new THREE.Group();
+    scaler.scale.setScalar(1.9);
+    rig.root.remove(rig.body);
+    scaler.add(rig.body);
+    rig.root.add(scaler);
+  }
   return { root: rig.root, body: rig.body, rig, mats, glowBase };
 }
 

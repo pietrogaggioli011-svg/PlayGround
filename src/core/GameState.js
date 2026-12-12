@@ -13,6 +13,10 @@ class GameStateImpl {
     this.combo = 0;
     this.bestCombo = 0;
     this.comboTimer = 0;
+    this.style = 0; // punti stile (rango D-S)
+    this.styleRank = 'D';
+    this.bestRank = 'D';
+    this.parries = 0;
     this.wave = 0;
     this.totalWaves = 0;
     this.enemiesAlive = 0;

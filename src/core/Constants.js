@@ -109,7 +109,7 @@ export const HEROES = {
     camera: { dist: 8.2, height: 2.55, combo: 6.6 },
     controls: [
       ['W A S D', 'Muoviti'], ['Spazio', 'Salto · tieni e rilascia: super salto'], ['Shift', 'Schivata (tocco) · Carica furiosa (tieni)'],
-      ['Click sx', 'Combo di pugni · in aria: schianto'], ['Click dx', 'Tieni: pugno devastante'], ['R', 'Parata (tocco al momento giusto: contrattacco)'],
+      ['Click sx', 'Combo di pugni · in aria: schianto o combo aerea'], ['Click dx', 'Tieni: pugno devastante'], ['R', 'Parata (tocco al momento giusto: contrattacco)'],
       ['Q', 'Battito di mani (onda d\'urto)'], ['E', 'Rabbia'], ['F', 'Finisher su nemico stordito'],
     ],
     hint: 'Tieni Spazio per il super salto · Click sinistro per colpire',
@@ -142,7 +142,7 @@ export const HEROES = {
     camera: { dist: 6.6, height: 1.75, combo: 5.2 },
     controls: [
       ['W A S D', 'Muoviti / vola'], ['Spazio', 'Salto · in aria: vola col martello'], ['C', 'Scendi / atterra'],
-      ['Shift', 'Scatto (tocco) · Boost in volo (tieni)'], ['Click sx', 'Combo col martello · in aria: schianto'],
+      ['Shift', 'Scatto (tocco) · Boost in volo (tieni)'], ['Click sx', 'Combo col martello · in aria: schianto o combo aerea'],
       ['Click dx', 'Lancia il martello (ritorna)'], ['R', 'Parata (tocco al momento giusto: contrattacco)'],
       ['Q', 'Catena di fulmini'], ['E', 'Tempesta divina'], ['F', 'Finisher su nemico stordito'],
     ],
@@ -175,7 +175,7 @@ export const HEROES = {
     camera: { dist: 6.2, height: 1.65, combo: 4.9 },
     controls: [
       ['W A S D', 'Muoviti'], ['Spazio', 'Salto · doppio salto acrobatico'], ['Shift', 'Capriola (tocco) · Corsa (tieni)'],
-      ['Click sx', 'Combo pugni e calci · in aria: calcio in picchiata'], ['Click dx', 'Lancia lo scudo (rimbalza e ritorna)'],
+      ['Click sx', 'Combo pugni e calci · in aria: picchiata o combo aerea'], ['Click dx', 'Lancia lo scudo (rimbalza e ritorna)'],
       ['R', 'Scudo: para (al momento giusto respinge i colpi)'], ['Q', 'Carica con lo scudo'], ['E', 'Schianto dello scudo'],
       ['F', 'Finisher su nemico stordito'],
     ],
@@ -204,6 +204,24 @@ export const ENEMIES = {
     name: 'Bruto', hp: 340, speed: 3.9, damage: 32, range: 4.2, slamRadius: 6, windup: 1.0, recover: 1.0, cooldown: 2.6,
     chargeSpeed: 17, radius: 1.2, height: 3.3, mass: 4, poise: 90, score: 500,
   },
+  // Boss finale (originale): signore della guerra alieno in tre fasi
+  warlord: {
+    name: 'Kragor', title: 'Signore del Vuoto', hp: 3200, speed: 5.2, radius: 1.9, height: 5.8, mass: 12, poise: 320, score: 5000,
+    scale: 1.9,
+    phases: [0.66, 0.33], // soglie di vita per le fasi 2 e 3
+    sweep: { damage: 26, range: 7.4, arc: 1.25, windup: 0.8, recover: 0.75 },
+    slam: { damage: 34, radius: 9.5, windup: 1.05, recover: 1.1 },
+    leap: { damage: 38, radius: 7.5, windup: 0.75, recover: 1.0 },
+    wave: { damage: 18, speed: 30, windup: 0.7, recover: 0.6 },
+    orbs: { damage: 11, count: 5, speed: 21, windup: 0.95, recover: 0.6 },
+    laser: { damage: 14, tick: 0.2, length: 48, sweep: 1.9, windup: 1.1, duration: 1.8, recover: 0.8 },
+    meteor: { damage: 30, radius: 3.8, count: 6, interval: 7.5, warn: 1.4 },
+    minions: { grunt: 3, gunner: 2, drone: 2 },
+    shieldMax: 28,
+    stunTime: 3.2,
+    kneelTime: 12,
+    enrage: { speed: 1.3, tempo: 0.75 },
+  },
 };
 
 export const WAVES = [
@@ -211,7 +229,11 @@ export const WAVES = [
   { title: 'Rinforzi dal cielo', spawns: { grunt: 6, gunner: 3, drone: 4 } },
   { title: 'Arriva un Bruto', spawns: { grunt: 8, gunner: 3, drone: 4, brute: 1 } },
   { title: 'Assalto totale', spawns: { grunt: 9, gunner: 4, drone: 6, brute: 2 } },
+  { title: 'Il Signore del Vuoto', boss: 'warlord' },
 ];
+
+// Arena del boss: raggio della barriera e distanza a cui inizia lo scontro
+export const BOSS_ARENA = { radius: 31, trigger: 24, wallHeight: 34 };
 
 export const COMBAT = {
   COMBO_TIMEOUT: 2.6,
@@ -224,6 +246,17 @@ export const COMBAT = {
   AIM_ASSIST_ANGLE: 0.12, // radianti
   STAGGER_TIME: 0.45,
   KNOCKDOWN_TIME: 1.1,
+  // Rango di stile: cresce con colpi vari, cala col tempo e quando l'eroe viene colpito
+  STYLE_DECAY: 18, // punti al secondo
+  STYLE_HIT_PENALTY: 0.45, // frazione persa quando l'eroe subisce danni
+  STYLE_RANKS: [
+    { rank: 'D', min: 0, label: 'Deciso', mul: 1, color: '#9fb4c8' },
+    { rank: 'C', min: 120, label: 'Coraggioso', mul: 1.15, color: '#7fd8ff' },
+    { rank: 'B', min: 300, label: 'Brutale', mul: 1.3, color: '#7dff9a' },
+    { rank: 'A', min: 560, label: 'Atomico', mul: 1.55, color: '#ffd166' },
+    { rank: 'S', min: 900, label: 'Supereroico', mul: 1.9, color: '#ff5d73' },
+  ],
+  STYLE_MAX: 1200,
 };
 
 export const QUALITY = {

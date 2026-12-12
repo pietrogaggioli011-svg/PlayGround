@@ -16,6 +16,11 @@ await sleep(400);
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+// Chrome headless concede subito il pointer lock e poi genera di continuo movimenti del mouse
+// sintetici, accumulati in eventi "coalesced" sempre più grandi (oltre un milione in pochi secondi):
+// negli scenari lunghi (boss) la pagina esaurisce la memoria. Nei test la telecamera si orienta
+// via codice, quindi il lock non serve: il gioco usa il trascinamento come nei browser che lo rifiutano.
+await page.addInitScript(() => { Element.prototype.requestPointerLock = function () { return Promise.resolve(); }; });
 const errors = [];
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 page.on('pageerror', (e) => errors.push(String(e)));

@@ -275,11 +275,11 @@ export class AudioSystem {
     this.osc('sawtooth', 450 * p, t, 0.18, o, { endFreq: 90, gain: 0.1 });
   }
 
-  sfx_alienHurt(pos) {
+  sfx_alienHurt(pos, { pitch = 1 } = {}) {
     if (!this.canPlay('alien', 0.08)) return;
     const t = this.ctx.currentTime;
-    const o = this.out(pos, 40, 0.35);
-    const p = rand(0.8, 1.3);
+    const o = this.out(pos, pitch < 0.8 ? 90 : 40, pitch < 0.8 ? 0.6 : 0.35);
+    const p = rand(0.8, 1.3) * pitch;
     this.osc('sawtooth', 380 * p, t, 0.25, o, { endFreq: 160 * p, gain: 0.18 });
     this.noiseBurst(t, 0.2, o, { type: 'bandpass', freq: 1500 * p, q: 6, gain: 0.25 });
   }
@@ -338,13 +338,15 @@ export class AudioSystem {
     this.osc('sine', 160 * pitch, t, 0.2, o, { endFreq: 60, gain: 0.6 });
   }
 
-  sfx_roar(pos, { big = false } = {}) {
+  sfx_roar(pos, { big = false, boss = false } = {}) {
     if (!this.canPlay('roar', 0.6)) return;
     const t = this.ctx.currentTime;
-    const o = this.out(pos, 120, big ? 1.2 : 0.8);
-    const dur = big ? 1.5 : 0.9;
-    this.osc('sawtooth', 95, t, dur, o, { endFreq: 70, gain: 0.35, attack: 0.12 });
-    this.osc('sawtooth', 142, t, dur, o, { endFreq: 96, gain: 0.2, attack: 0.15 });
+    const o = this.out(pos, boss ? 250 : 120, boss ? 1.5 : big ? 1.2 : 0.8);
+    const dur = boss ? 2.2 : big ? 1.5 : 0.9;
+    const f = boss ? 0.62 : 1;
+    this.osc('sawtooth', 95 * f, t, dur, o, { endFreq: 70 * f, gain: 0.35, attack: 0.12 });
+    this.osc('sawtooth', 142 * f, t, dur, o, { endFreq: 96 * f, gain: 0.2, attack: 0.15 });
+    if (boss) this.osc('square', 47, t, dur, o, { endFreq: 38, gain: 0.18, attack: 0.2 });
     this.noiseBurst(t, dur, o, { type: 'bandpass', freq: 520, endFreq: 260, q: 2, gain: 0.8, attack: 0.1 });
     this.noiseBurst(t, dur * 0.8, o, { type: 'lowpass', freq: 380, gain: 0.6, brown: true, attack: 0.1 });
   }
@@ -539,7 +541,7 @@ export class AudioSystem {
     if (!this.ready || this.ctx.state !== 'running') return;
     const spb = 60 / this.bpm / 2; // croma
     const playing = GameState.mode === 'playing';
-    this.musicTarget = !playing ? 0.15 : GameState.enemiesAlive > 0 ? 1 : 0.35;
+    this.musicTarget = !playing ? 0.15 : this.bossMode ? 1.25 : GameState.enemiesAlive > 0 ? 1 : 0.35;
     while (this.nextTime < this.ctx.currentTime + 0.15) {
       this.musicIntensity += (this.musicTarget - this.musicIntensity) * 0.02;
       this.playStep(this.beat, this.nextTime, spb);
@@ -586,6 +588,11 @@ export class AudioSystem {
     }
     if (inBar === 4 && I > 0.6) this.noiseBurst(t, 0.22, out, { type: 'bandpass', freq: 1800, q: 0.7, gain: 0.14 * I });
     if (step % 64 === 60 && I > 0.6) for (let k = 0; k < 4; k++) this.osc('sine', 110, t + k * spb * 0.5, 0.3, out, { endFreq: 45, gain: 0.25 * I });
+    // scontro col boss: ottoni gravi sugli accenti e rullo di timpani a fine frase
+    if (this.bossMode && I > 1) {
+      if (inBar === 0 || inBar === 3) for (const n of [chord[0] - 12, chord[2] - 12]) this.osc('sawtooth', NOTE(n), t, spb * (inBar === 0 ? 1.6 : 0.8), out, { gain: 0.045, attack: 0.03 });
+      if (step % 16 >= 12) this.osc('sine', 72, t, 0.25, out, { endFreq: 40, gain: 0.22 });
+    }
   }
 
   // Accordo di ottoni per momenti epici (inizio ondata, vittoria).
@@ -615,6 +622,9 @@ export class AudioSystem {
     on(Events.EXPLOSION, (d) => this.play('explosion', d.pos, { size: d.size || 1 }));
     on(Events.WAVE_START, () => this.stinger(false));
     on(Events.GAME_VICTORY, () => this.stinger(true));
+    on(Events.BOSS_INTRO, () => this.stinger(false));
+    on(Events.BOSS_DEFEATED, () => { this.stinger(true); this.bossMode = false; });
+    on(Events.BOSS_BAR, (d) => { this.bossMode = !!d.boss; if (d.boss) this.bpm = 104; else this.bpm = 92; });
     on('hero:footstep', (d) => this.play('footstep', d.hero.pos, { kind: d.kind || (d.heavy ? 'metal' : 'light') }));
     on(Events.HERO_PARRY, (d) => this.play('parry', d.hero.pos));
     on(Events.HERO_BLOCK, (d) => this.play(d.shield ? 'clang' : 'block', d.hero.pos, { pitch: 0.9 + Math.random() * 0.2 }));
@@ -638,6 +648,8 @@ export class AudioSystem {
   }
 
   reset() {
+    this.bossMode = false;
+    this.bpm = 92;
     if (!this.ready) return;
     this.setThruster(0, 0, null);
     this.setBeam(false);

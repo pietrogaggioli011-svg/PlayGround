@@ -473,10 +473,11 @@ const methods = {
             target.grabbed = true;
             v1.subVectors(target.position, this.pos).setY(0).normalize();
             side.set(v1.z, 0, -v1.x);
-            const camPos = target.position.clone().addScaledVector(side, 3.6).addScaledVector(v1, -1.2);
-            camPos.y = Math.max(target.position.y, this.pos.y) + 1.7;
+            const big = (target.radius || 0.5) > 1.5;
+            const camPos = target.position.clone().addScaledVector(side, 3.6 + (big ? target.radius * 3.5 : 0)).addScaledVector(v1, big ? -4 : -1.2);
+            camPos.y = Math.max(target.position.y, this.pos.y) + 1.7 + (big ? target.height * 0.25 : 0);
             const look = target.position.clone().lerp(this.pos, 0.5);
-            look.y += 1.2;
+            look.y += big ? target.height * 0.4 : 1.2;
             g.cameraRig.startCinematic(camPos, look, 1.3);
           },
           update(a, dt) { this.lunge(dt, 1.2); },

@@ -244,6 +244,13 @@ export class Game {
       enemies: GameState.enemiesAlive,
       remaining: GameState.enemiesRemaining,
       enemyList: this.enemies.list.filter((e) => e.alive).slice(0, 8).map((e) => ({ type: e.type, state: e.state, hp: Math.round(e.hp), pos: e.position.toArray().map((v) => Number(v.toFixed(1))) })),
+      boss: (() => {
+        const b = this.enemies.boss;
+        if (!b || !b.active) return null;
+        return { hp: Math.round(b.hp), max: Math.round(b.maxHpNow), phase: b.phaseN, state: b.state, attack: b.attack ? b.attack.name : null, shielded: !!b.shielded, pos: b.position.toArray().map((v) => Number(v.toFixed(1))) };
+      })(),
+      encounter: this.enemies.state,
+      style: GameState.styleRank || 'D', stylePoints: Math.round(GameState.style || 0),
       score: GameState.score,
       combo: GameState.combo,
       kills: GameState.kills,

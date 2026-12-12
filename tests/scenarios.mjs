@@ -533,4 +533,207 @@ export default [
       await evalGame(() => { const g = window.__game; g.dummies.reset(); for (const e of g.enemies.list) e.deactivate(); });
     },
   },
+  {
+    name: 'Fase 5 — boss Kragor a 3 fasi, arena, combo aeree, rango di stile, cinematiche',
+    tags: ['phase5'],
+    async run({ page, state, adv, shot, evalGame, check }) {
+      const click = async (ms = 30) => { await page.mouse.down(); await adv(ms); await page.mouse.up(); };
+      const tap = async (key, ms = 50) => { await page.keyboard.down(key); await adv(ms); await page.keyboard.up(key); };
+      const until = async (fn, arg, steps = 30, ms = 100) => { for (let i = 0; i < steps; i++) { if (await evalGame(fn, arg)) return true; await adv(ms); } return false; };
+      const boss = () => evalGame(() => { const b = window.__game.enemies.boss; return b ? { hp: b.hp, max: b.maxHpNow, state: b.state, phase: b.phaseN, shielded: b.shielded, enraged: b.enraged, attack: b.attack?.name || null, meteors: b.meteors.length, alive: b.alive } : null; });
+      const ui = () => evalGame(() => {
+        const q = (sel) => document.querySelector(sel);
+        return {
+          bar: !q('.boss-bar').classList.contains('hidden'), shieldedBar: q('.boss-bar').classList.contains('shielded'),
+          barState: q('.bb-state').textContent, phase: q('.bb-phase').textContent, card: q('.boss-card').textContent,
+          waypoint: !q('.waypoint').classList.contains('hidden'), wpDist: q('.wp-dist').textContent,
+          rank: q('.sr-letter').textContent, rankOn: q('.style-rank').classList.contains('on'),
+        };
+      });
+
+      // ---------------------------------------------------------------- combo aerea
+      console.log('  — combo aerea e rango di stile');
+      await evalGame(() => { const g = window.__game; if (g.dirty) g.toMenu(); g.enemies.enabled = false; g.start('captain'); });
+      await page.mouse.move(640, 360);
+      await adv(300);
+      await evalGame(() => {
+        const g = window.__game; const h = g.hero; const V = h.pos.constructor;
+        for (const e of g.enemies.list) e.deactivate();
+        h.spawn(new V(0, 0, 25), Math.PI); h.health = h.def.maxHealth; h.cooldowns = {};
+        g.cameraRig.yaw = 0; g.cameraRig.pitch = 0.12; g.cameraRig.snapTo(h);
+        const a = g.enemies.spawn('grunt', new V(0, 0, 22.2), { spawnDur: 0 });
+        const b = g.enemies.spawn('grunt', new V(1.6, 0, 20.4), { spawnDur: 0 });
+        for (const e of [a, b]) { e.hp = e.maxHpNow = 600; e.cooldown = 99; e.state = 'move'; }
+        window.__a = a; window.__b = b;
+        // il nemico viene lanciato in aria (come dall'ultimo colpo della combo a terra)
+        g.combat.applyHit(a, { damage: 5, type: 'melee', source: 'hero', knock: new V(0, 9, 0) });
+      });
+      await tap('Space', 40);
+      await adv(160);
+      const canAir = await evalGame(() => !!window.__game.hero.airComboTarget());
+      check(canAir, 'nemico lanciato raggiungibile in aria');
+      const names = [];
+      for (let i = 0; i < 3; i++) {
+        await click();
+        await adv(110);
+        names.push(await evalGame(() => window.__game.hero.action?.def.name || '-'));
+        if (i === 1) await shot('60-air-combo');
+      }
+      check(names.join(',') === 'air1,air2,air3', `tre colpi aerei sospesi (${names.join(', ')})`);
+      const floated = await evalGame(() => window.__game.hero.pos.y > 0.6);
+      check(floated, 'l\'eroe resta sospeso durante la combo aerea');
+      const spiked = await until(() => window.__a.position.y < 0.4 && window.__a.state !== 'air', null, 20, 100);
+      const air = await evalGame(() => ({ a: 600 - window.__a.hp, b: 600 - window.__b.hp }));
+      check(spiked && air.a > 60, `colpo finale schianta il nemico a terra (danno ${Math.round(air.a)})`);
+      check(air.b > 0, `onda d'urto dello schianto colpisce il vicino (danno ${Math.round(air.b)})`);
+      await shot('61-air-spike');
+
+      // rango di stile: colpi vari lo fanno salire, i danni subiti lo fanno scendere
+      await evalGame(() => {
+        const g = window.__game; const h = g.hero; const V = h.pos.constructor;
+        for (const e of g.enemies.list) e.deactivate();
+        const d = g.enemies.spawn('brute', new V(0, 0, 22), { spawnDur: 0 });
+        d.hp = d.maxHpNow = 99999; d.cooldown = 99; d.state = 'move';
+        h.spawn(new V(0, 0, 25), Math.PI); h.cooldowns = {}; h.energy = h.def.energy;
+        g.cameraRig.snapTo(h);
+      });
+      let s = await state();
+      const pts0 = s.stylePoints;
+      for (let i = 0; i < 24; i++) {
+        if (i % 6 === 5) { await tap('KeyQ', 60); await adv(450); } else { await click(); await adv(170); }
+      }
+      s = await state();
+      let u = await ui();
+      check(s.stylePoints > pts0 + 150 && 'CBAS'.includes(s.style), `rango di stile sale (${s.style}, ${s.stylePoints} punti)`);
+      check(u.rankOn && u.rank === s.style, `rango mostrato nell'HUD (${u.rank})`);
+      await shot('62-style-rank');
+      const before = s.stylePoints;
+      await evalGame(() => window.__game.hero.takeDamage(25, {}));
+      await adv(50);
+      s = await state();
+      check(s.stylePoints < before * 0.75, `danno subito abbassa lo stile (${before} → ${s.stylePoints})`);
+
+      // ---------------------------------------------------------------- boss
+      console.log('  — boss: viaggio, arena, intro');
+      await evalGame(() => {
+        const g = window.__game;
+        g.toMenu();
+        g.enemies.enabled = true;
+        g.enemies.customWaves = [{ title: 'Il Signore del Vuoto', boss: 'warlord' }];
+        g.start('thor');
+        g.sky.hour = 15;
+      });
+      await page.mouse.move(640, 360);
+      await adv(3300);
+      s = await state();
+      u = await ui();
+      check(s.encounter === 'travel' && !s.boss, `ondata del boss: raggiungere l'arena (${s.encounter})`);
+      check(u.waypoint && /\d+ m/.test(u.wpDist), `indicatore dell'obiettivo (${u.wpDist})`);
+      await evalGame(() => {
+        const g = window.__game; const c = g.enemies.arena.center(); const V = c.constructor;
+        g.hero.spawn(new V(c.x, 0, c.z + 30), Math.PI); g.cameraRig.yaw = 0; g.cameraRig.pitch = 0.15; g.cameraRig.snapTo(g.hero);
+      });
+      await adv(300);
+      await shot('63-arena-beacon');
+      await page.keyboard.down('KeyW'); await adv(900); await page.keyboard.up('KeyW');
+      s = await state();
+      check(s.encounter === 'boss' && s.boss?.state === 'intro', `entrata nell'arena: barriera e arrivo del boss (${s.encounter}, ${s.boss?.state})`);
+      await adv(1500);
+      await shot('64-boss-intro');
+      const cardOk = await until(() => /Kragor/i.test(document.querySelector('.boss-card').textContent), null, 30, 100);
+      check(cardOk, 'titolo d\'ingresso del boss');
+      await shot('65-boss-title');
+      const fight = await until(() => window.__game.enemies.boss?.state !== 'intro', null, 40, 100);
+      u = await ui();
+      let b = await boss();
+      check(fight && u.bar && /1\/3/.test(u.phase), `barra del boss visibile (fase ${u.phase})`);
+      // la barriera trattiene l'eroe dentro l'arena
+      const inside = await evalGame(() => {
+        const g = window.__game; const c = g.enemies.arena.center();
+        g.hero.pos.set(c.x + 60, g.hero.pos.y, c.z);
+        g.enemies.arena.confine(g.hero);
+        return Math.hypot(g.hero.pos.x - c.x, g.hero.pos.z - c.z) < 31;
+      });
+      check(inside, 'la barriera dell\'arena trattiene l\'eroe');
+      await evalGame(() => { const g = window.__game; const c = g.enemies.arena.center(); const b = g.enemies.boss; const V = c.constructor; g.hero.spawn(new V(b.position.x, 0, b.position.z + 12), Math.PI); g.cameraRig.yaw = 0; g.cameraRig.snapTo(g.hero); });
+
+      console.log('  — boss: attacchi');
+      for (const atk of ['sweep', 'slam', 'leap', 'bladeWave', 'voidOrbs', 'coreLaser']) {
+        await evalGame(() => { const g = window.__game; g.hero.health = g.hero.def.maxHealth; g.hero.iframes = 0; });
+        const hp0 = (await state()).hero.health;
+        await evalGame((a) => {
+          const g = window.__game; const b = g.enemies.boss; const V = b.position.constructor;
+          b.interruptAttack(); b.setState('move');
+          const d = a === 'sweep' || a === 'slam' ? 4.5 : 12;
+          g.hero.spawn(new V(b.position.x, 0, b.position.z + d), Math.PI);
+          b.yaw = 0;
+          b[a]();
+        }, atk);
+        const started = await evalGame(() => window.__game.enemies.boss.attack?.name || window.__game.enemies.boss.state);
+        let hit = false;
+        for (let i = 0; i < 30 && !hit; i++) { await adv(100); hit = (await state()).hero.health < hp0; }
+        if (atk === 'leap' || atk === 'coreLaser') await shot(`66-boss-${atk}`);
+        check(hit, `attacco ${atk} del boss (${started}) colpisce l'eroe`);
+        await until(() => !window.__game.enemies.boss.attack, null, 40, 100);
+      }
+
+      console.log('  — boss: fase 2 (scudo e servitori)');
+      await evalGame(() => { const g = window.__game; g.hero.health = g.hero.def.maxHealth; const b = g.enemies.boss; b.interruptAttack(); b.setState('move'); g.combat.applyHit(b, { damage: b.maxHpNow * 0.36, type: 'melee', source: 'hero' }); });
+      await adv(400);
+      await shot('67-phase2');
+      const shieldUp = await until(() => window.__game.enemies.boss.shielded, null, 40, 100);
+      b = await boss();
+      const minions = await evalGame(() => window.__game.enemies.minionsAlive());
+      check(b.phase === 2 && shieldUp && minions > 0, `fase 2: scudo e ${minions} servitori`);
+      await adv(1500);
+      u = await ui();
+      check(u.shieldedBar && /SCUDO/.test(u.barState), `barra del boss in stato scudo (${u.barState})`);
+      const hpS = b.hp;
+      const blocked = await evalGame(() => { const g = window.__game; const b = g.enemies.boss; return g.combat.applyHit(b, { damage: 200, type: 'melee', source: 'hero' }) === null; });
+      b = await boss();
+      check(blocked && b.hp === hpS, 'lo scudo blocca i danni');
+      await shot('68-shield');
+      await evalGame(() => { const g = window.__game; for (const e of g.enemies.list) if (e.isMinion && e.alive) g.combat.applyHit(e, { damage: 9999, type: 'melee', source: 'hero' }); });
+      const stunned = await until(() => window.__game.enemies.boss.state === 'stun', null, 30, 100);
+      b = await boss();
+      check(stunned && !b.shielded, `servitori sconfitti: scudo giù e boss stordito (${b.state})`);
+
+      console.log('  — boss: fase 3 (furia e meteore)');
+      await evalGame(() => { const g = window.__game; const b = g.enemies.boss; b.setState('move'); g.combat.applyHit(b, { damage: b.maxHpNow * 0.4, type: 'melee', source: 'hero' }); });
+      const enraged = await until(() => window.__game.enemies.boss.enraged && window.__game.enemies.boss.state !== 'roar', null, 50, 100);
+      b = await boss();
+      check(b.phase === 3 && enraged, `fase 3: Kragor infuriato (fase ${b.phase})`);
+      const meteors = await until(() => window.__game.enemies.boss.meteors.length > 0, null, 60, 100);
+      check(meteors, 'pioggia di meteore');
+      await adv(700);
+      await shot('69-meteors');
+
+      console.log('  — boss: colpo finale');
+      await evalGame(() => { const g = window.__game; g.hero.health = g.hero.def.maxHealth; const b = g.enemies.boss; b.interruptAttack(); b.setState('move'); g.combat.applyHit(b, { damage: 99999, type: 'melee', source: 'hero' }); });
+      await adv(500);
+      b = await boss();
+      check(b.state === 'kneel' && b.alive, `vita a zero: Kragor in ginocchio (${b.state})`);
+      const lowHit = await evalGame(() => { const g = window.__game; return g.combat.applyHit(g.enemies.boss, { damage: 50, type: 'melee', source: 'hero' }) === null; });
+      check(lowHit, 'in ginocchio solo il finisher può abbatterlo');
+      await evalGame(() => { const g = window.__game; const b = g.enemies.boss; const V = b.position.constructor; g.hero.spawn(new V(b.position.x, b.position.y, b.position.z + 6), Math.PI); g.cameraRig.yaw = 0; g.cameraRig.snapTo(g.hero); });
+      await adv(300);
+      const cand = await evalGame(() => window.__game.combat.finisherCandidate === window.__game.enemies.boss);
+      u = await ui();
+      check(cand && /GINOCCHIO/.test(u.barState), `finisher disponibile sul boss (${u.barState})`);
+      await shot('70-boss-kneel');
+      await page.keyboard.press('KeyF');
+      await adv(1400);
+      await shot('71-boss-finisher');
+      const down = await until(() => window.__game.enemies.state === 'bossDown', null, 50, 100);
+      check(down, 'Kragor sconfitto');
+      const won = await until(() => JSON.parse(window.render_game_to_text()).mode === 'victory', null, 80, 100);
+      s = await state();
+      u = await ui();
+      check(won && s.mode === 'victory' && !u.bar, `vittoria dopo il boss (${s.mode})`);
+      const stats = await evalGame(() => document.querySelector('.end-stats').textContent);
+      check(/Rango di stile migliore/.test(stats), 'statistiche finali con il rango di stile');
+      await shot('72-boss-victory');
+      await evalGame(() => { const g = window.__game; g.enemies.customWaves = null; g.enemies.enabled = false; });
+    },
+  },
 ];
