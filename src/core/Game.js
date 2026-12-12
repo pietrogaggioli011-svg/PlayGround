@@ -149,6 +149,7 @@ export class Game {
     GameState.mode = 'menu';
     this.resetSystems();
     if (this.hero) { this.hero.dispose(); this.hero = null; }
+    EventBus.emit(Events.GAME_MENU);
   }
 
   frame() {

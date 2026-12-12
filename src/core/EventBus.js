@@ -30,6 +30,7 @@ export const EventBus = new EventBusImpl();
 
 export const Events = {
   GAME_START: 'game:start',
+  GAME_MENU: 'game:menu',
   GAME_PAUSE: 'game:pause',
   GAME_RESUME: 'game:resume',
   GAME_OVER: 'game:over',
@@ -59,4 +60,11 @@ export const Events = {
   SETTINGS_CHANGED: 'settings:changed',
   UI_TOAST: 'ui:toast',
   UI_OBJECTIVE: 'ui:objective',
+  UI_WAYPOINT: 'ui:waypoint',
+  BOSS_INTRO: 'boss:intro',
+  BOSS_TITLE: 'boss:title',
+  BOSS_BAR: 'boss:bar',
+  BOSS_PHASE: 'boss:phase',
+  BOSS_DEFEATED: 'boss:defeated',
+  STYLE_RANK: 'style:rank',
 };

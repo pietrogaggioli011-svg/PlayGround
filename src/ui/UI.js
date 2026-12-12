@@ -122,6 +122,7 @@ export class UI {
     });
 
     EventBus.on(Events.GAME_START, () => this.onStart());
+    EventBus.on(Events.GAME_MENU, () => this.show('title'));
     EventBus.on(Events.GAME_PAUSE, () => { this.pausedAt = performance.now(); this.show('pause'); });
     EventBus.on(Events.GAME_RESUME, () => this.show('hud'));
     EventBus.on(Events.GAME_OVER, (d) => this.onEnd(false, d));
@@ -141,7 +142,7 @@ export class UI {
     if (a === 'play') g.start(this.selectedHero);
     if (a === 'resume') g.resume();
     if (a === 'restart') { g.toMenu(); g.start(GameState.heroId); }
-    if (a === 'menu') { g.toMenu(); this.show('title'); }
+    if (a === 'menu') g.toMenu();
   }
 
   selectHero(id) {
