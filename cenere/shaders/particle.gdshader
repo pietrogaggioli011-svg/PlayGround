@@ -8,6 +8,7 @@ uniform vec2 atlas = vec2(1.0);
 uniform float soft = 0.4;
 uniform float energy = 1.0;
 uniform bool stretch = false;
+uniform float near_fade = 0.6;
 uniform bool use_rgb = false;
 varying flat vec2 cell;
 void vertex() {
@@ -29,6 +30,6 @@ void fragment() {
 		vec4 vp = INV_PROJECTION_MATRIX * vec4(vec3(SCREEN_UV * 2.0 - 1.0, OUTPUT_IS_SRGB ? d * 2.0 - 1.0 : d), 1.0);
 		a *= clamp((VERTEX.z - vp.z / vp.w) / soft, 0.0, 1.0);
 	}
-	a *= smoothstep(0.15, 0.6, -VERTEX.z);
+	a *= smoothstep(near_fade * 0.25, near_fade, -VERTEX.z);
 	ALBEDO = COLOR.rgb * energy * a; ALPHA = a * (1.0 - additive);
 }

@@ -10,7 +10,7 @@ signal lore(text: String)
 const SAVE := "user://salvataggio.json"
 const CONF := "user://impostazioni.cfg"
 
-var settings := {"quality": 2, "master": 0.9, "music": 0.7, "sfx": 0.95, "sens": 1.0, "pad_sens": 1.0, "invert_y": false, "shake": 1.0, "fullscreen": true, "vsync": true, "blood": true}
+var settings := {"quality": 2, "master": 0.9, "music": 0.7, "sfx": 0.95, "bright": 1.0, "sens": 1.0, "pad_sens": 1.0, "invert_y": false, "shake": 1.0, "fullscreen": true, "vsync": true, "blood": true}
 var data := {}
 var souls := 0: set = _set_souls
 var pad := false

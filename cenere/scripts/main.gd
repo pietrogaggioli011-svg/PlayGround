@@ -94,11 +94,21 @@ func _process(d: float) -> void:
 	_t += d
 	if not playing:
 		if _tcam and _tcam.is_current() and Game.bot == "" and is_instance_valid(level):
-			var a := sin(_t * .06) * .16
-			_tcam.look_at_from_position(Level.at(-7.0 + sin(_t * .05) * 2.0, -15.5, 2.3 + sin(_t * .08) * .3), Level.at(1.5 + a * 20, 40, 14.5))
+			var o := Level.at(-1.6 + sin(_t * .05) * .9, -14.6, 2.0 + sin(_t * .08) * .2)
+			var az := .27 + sin(_t * .04) * .05
+			var el := .395 + sin(_t * .031) * .02
+			_tcam.look_at_from_position(o, o + Vector3(sin(az) * cos(el), sin(el), -cos(az) * cos(el)))
 		return
 	if get_tree().paused:
 		return
+	# nel browser Esc libera il puntatore senza arrivare al gioco: lo trattiamo come pausa
+	if Game.web:
+		var cap := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+		if _was_cap and not cap and not menus.open() and not _busy and not player.dead:
+			get_tree().paused = true
+			Sfx.muffle(true)
+			menus.pause()
+		_was_cap = cap
 	# interazioni
 	var best: Interact = null
 	if not player.dead and player.st == Player.S.MOVE and not menus.open() and not _busy:
@@ -120,6 +130,7 @@ func _process(d: float) -> void:
 			b.action.call()
 
 var bot_use := false
+var _was_cap := false
 
 func _input(e: InputEvent) -> void:
 	if e.is_action_pressed("pause"):

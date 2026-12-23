@@ -148,8 +148,52 @@ class Fit:
                 P[i,j]=s.a.lerp(s.b,T[i,j])+d*(R[i,j]+o)
         return P
 
+def orient(part):
+    """Rende coerente l'orientamento delle facce, isola per isola, e lo rivolge verso l'esterno.
+    Isole chiuse: segno del volume. Isole aperte: si lanciano raggi dai due lati e vince quello piu' libero."""
+    F=[list(f) for f in part.f]; V=[Vector(map(float,p)) for p in part.v]; E={}
+    for i,f in enumerate(F):
+        for a,b in zip(f,f[1:]+f[:1]): E.setdefault((min(a,b),max(a,b)),[]).append((i,a<b))
+    N=[[] for _ in F]; free=[False]*len(F)
+    for l in E.values():
+        if len(l)==2: (i,x),(j,y)=l; N[i].append((j,x==y)); N[j].append((i,x==y))
+        else:
+            for i,_ in l: free[i]=True
+    bvh=BVHTree.FromPolygons(V,[tuple(f) for f in F]); rng=np.random.default_rng(4); D=rng.normal(size=(14,3)); D=[Vector(x/np.linalg.norm(x)) for x in D]
+    seen=[None]*len(F); flips=0
+    for s in range(len(F)):
+        if seen[s] is not None: continue
+        seen[s]=False; isl=[s]
+        for i in isl:
+            for j,x in N[i]:
+                if seen[j] is None: seen[j]=seen[i]!=x; isl.append(j)
+        geo=[]; vol=0.
+        for i in isl:
+            q=[V[k] for k in F[i]]; n=Vector((0,0,0))
+            for a,b in zip(q[1:-1],q[2:]): n+=(a-q[0]).cross(b-q[0])
+            if seen[i]: n=-n
+            c=sum(q,Vector((0,0,0)))/len(q); geo.append((n.length/2,c,n)); vol+=(c-V[F[s][0]]).dot(n)
+        if not any(free[i] for i in isl): bad=vol<0
+        else:
+            A=np.array([g[0] for g in geo])+1e-12; pick=rng.choice(len(geo),size=min(48,len(geo)),p=A/A.sum()); up=dn=0.
+            for k in pick:
+                _,c,n=geo[k]
+                if n.length<1e-12: continue
+                n=n.normalized()
+                for x in D:
+                    x=x if x.dot(n)>0 else -x
+                    for sg in(1,-1):
+                        r=bvh.ray_cast(c+n*sg*2e-4,x*sg,4.); d=1. if r[0] is None else r[3]/4.
+                        if sg>0: up+=d
+                        else: dn+=d
+            bad=dn>up*1.04
+        for i in isl:
+            if seen[i]!=bad: part.f[i]=list(part.f[i])[::-1]; part.uv[i]=list(part.uv[i])[::-1]; flips+=1
+    print("orient: %d/%d facce girate"%(flips,len(F)),flush=True)
+
 def build(name, part, mats, arm=None, ao=True, extra=None, smooth_angle=50, ao_dist=.22, ao_rays=28, ground=False):
     """Crea l'oggetto finale con materiali, pesi, colori ed eventuale parenting all'armatura."""
+    if arm is None: orient(part)
     me=bpy.data.meshes.new(name); me.from_pydata([tuple(map(float,x)) for x in part.v],[],part.f)
     ul=me.uv_layers.new(name="UVMap"); k=0
     names=[]; 

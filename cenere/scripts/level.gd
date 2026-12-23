@@ -160,6 +160,7 @@ func _environment() -> void:
 	sky_mat = ShaderMaterial.new()
 	sky_mat.shader = load("res://shaders/sky.gdshader")
 	sky_mat.set_shader_parameter("fx_noise", Vfx.tex.noise)
+	sky_mat.set_shader_parameter("inline_clouds", Game.compat)
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
@@ -168,10 +169,10 @@ func _environment() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_sky_contribution = .75
 	env.ambient_light_color = Color(.42, .47, .60)
-	env.ambient_light_energy = 1.3
+	env.ambient_light_energy = 2.3
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 1.15
+	env.tonemap_exposure = 1.4
 	env.glow_enabled = true
 	env.glow_intensity = .55
 	env.glow_bloom = .04
@@ -209,7 +210,7 @@ func _environment() -> void:
 	sun.look_at_from_position(Vector3(.25, .42, -.87), Vector3.ZERO)
 	var fill := DirectionalLight3D.new()
 	fill.light_color = Color(.52, .62, .85)
-	fill.light_energy = .55
+	fill.light_energy = 1.0
 	fill.light_specular = .35
 	fill.light_volumetric_fog_energy = 0.0
 	fill.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
@@ -219,6 +220,7 @@ func _environment() -> void:
 	_quality()
 
 func _quality() -> void:
+	env.adjustment_brightness = Game.settings.bright
 	var q: int = Game.settings.quality
 	env.ssao_enabled = q >= 1 and not Game.compat
 	env.ssao_radius = 1.4

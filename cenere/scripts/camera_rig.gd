@@ -44,12 +44,16 @@ func add_trauma(t: float) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not cine:
 		var s: float = .0021 * Game.settings.sens
+		# pixel dello schermo: la sensibilità non deve dipendere dalla grandezza della finestra
+		var r: Vector2 = e.screen_relative
+		if Game.web and r.length() > 400.0:
+			return # alcuni browser mandano scatti anomali col puntatore catturato
 		if target:
-			if absf(e.relative.x) > 60:
-				cycle(signf(e.relative.x))
+			if absf(r.x) > 60:
+				cycle(signf(r.x))
 			return
-		yaw -= e.relative.x * s
-		pitch -= e.relative.y * s * (-1.0 if Game.settings.invert_y else 1.0)
+		yaw -= r.x * s
+		pitch -= r.y * s * (-1.0 if Game.settings.invert_y else 1.0)
 		pitch = clampf(pitch, -1.25, .75)
 
 var _cyc := 0.0
@@ -73,7 +77,7 @@ func _process(d: float) -> void:
 		var to := tp - _pos
 		var fl := Vector2(to.x, to.z).length()
 		yaw = lerp_angle(yaw, atan2(-to.x, -to.z), 1 - exp(-8.0 * d))
-		pitch = lerpf(pitch, clampf(atan2(to.y, maxf(fl, 1.0)) * .55 - .16, -.75, .35), 1 - exp(-6.0 * d))
+		pitch = lerpf(pitch, clampf(atan2(to.y, maxf(fl, 1.0)) * .55 - (.23 if boss else .16), -.75, .35), 1 - exp(-6.0 * d))
 		if absf(v.x) > .7 and _cyc <= 0.0:
 			cycle(signf(v.x))
 			_cyc = .4
@@ -82,6 +86,7 @@ func _process(d: float) -> void:
 		pitch = clampf(pitch - v.y * 1.9 * rd * Game.settings.pad_sens * (-1.0 if Game.settings.invert_y else 1.0), -1.25, .75)
 	var want := dist + (1.5 if boss else 0.0)
 	var b := Basis.from_euler(Vector3(pitch, yaw, 0))
+	_side = lerpf(_side, 1.05 if boss and target else .42, 1 - exp(-2.0 * d))
 	var side := b.x * _side
 	var hit := _cast(_pos, side + b.z * want)
 	var L := want * hit

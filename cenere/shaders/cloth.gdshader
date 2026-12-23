@@ -30,7 +30,7 @@ void fragment() {
 	a = mix(a, a * vec3(0.35, 0.30, 0.27), smoothstep(0.45, 0.0, edge) * 0.8);
 	vec3 orm = texture(tex_orm, uv).rgb;
 	float em = max(ember, ember_edge) * smoothstep(0.10, 0.0, edge) * (0.6 + 0.4 * sin(TIME * 4.0 + UV.x * 9.0));
-	EMISSION += ember_color * em * 5.0 + vec3(1.0, 0.35, 0.18) * flash * 0.3;
+	EMISSION += ember_color * em * 5.0 + vec3(1.0, 0.35, 0.18) * flash * 0.06;
 	ALBEDO = a; ROUGHNESS = 0.93; METALLIC = 0.0; SPECULAR = 0.25;
 	NORMAL_MAP = texture(tex_n, uv).rgb; NORMAL_MAP_DEPTH = 1.0;
 	AO = orm.r * COLOR.r; AO_LIGHT_AFFECT = 0.4;

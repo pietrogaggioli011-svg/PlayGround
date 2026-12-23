@@ -19,7 +19,8 @@ func run(x: Object, scenes: String) -> void:
 	var m: Node = t.m
 	var p: Player = t.p
 	await t.begin()
-	m.hud.over.modulate.a = 0
+	await fr(int(OS.get_environment("PRE")) if OS.has_environment("PRE") else 50)
+	m.hud.area_l.visible = false
 	for s in scenes.split(","):
 		match s:
 			"cavaliere":
@@ -48,16 +49,22 @@ func run(x: Object, scenes: String) -> void:
 				var e: Enemy = t.spawn("halberdier", .3, 42.2)
 				e.position.y = 4.05
 				await fr(6)
+				p.god = true
 				p.cam.target = e
-				await fr(16)
+				await fr(8)
+				e._cd = 9.0
 				p.press("attack")
-				while p.ct < .40 or p.clip != "atk1": await fr(1)
+				for i in 40:
+					await fr(1)
+					if p.clip == "atk1" and p.ct > .40: break
 				await t.b.shot("duello_1")
 				await fr(4)
 				await t.b.shot("duello_2")
 				e.start_attack("atk_c")
 				p.bot_block = true
-				while e.ct < 1.12: await fr(1)
+				for i in 60:
+					await fr(1)
+					if e.ct > 1.12: break
 				await t.b.shot("duello_3")
 				await fr(4)
 				await t.b.shot("duello_4")
@@ -93,6 +100,20 @@ func run(x: Object, scenes: String) -> void:
 				k._cd = 2.0
 				await fr(24)
 				await t.b.shot("re_1")
+			"re_vicino":
+				var k: Boss = t.L.boss
+				k._started = true
+				k.st = "posa"
+				k.play("idle", .1)
+				p.revive(Level.at(6, 126, 4.05), 0.0)
+				var o := k.global_position
+				await fr(4)
+				look(o + Vector3(2.2, 1.9, 4.6), o + Vector3.UP * 1.8, 48)
+				await fr(8)
+				await t.b.shot("re_vicino1")
+				k.ignite()
+				await fr(20)
+				await t.b.shot("re_vicino2")
 			"re2":
 				p.revive(Level.at(0, 131, 4.05), 0.0)
 				var k: Boss = t.L.boss
@@ -124,21 +145,33 @@ func run(x: Object, scenes: String) -> void:
 				p.revive(Level.at(0, 4.1, .05), 0.0)
 				t.L.light_fire("cimitero", false)
 				await fr(3)
+				p.cam.cam.make_current()
 				p.rest(true)
-				await fr(66)
+				await fr(24)
 				m.menus.bonfire("Cimitero delle Ceneri")
 				await fr(6)
 				await t.b.shot("falo_menu")
+				look(p.global_position + Vector3(2.4, 1.3, 1.6), p.global_position + Vector3(0, .6, -.6))
+				await fr(5)
+				await t.b.shot("falo_seduto")
 				Game.souls = 900
 				m.menus.levelup()
 				await fr(4)
 				await t.b.shot("livello")
 				m.menus.close_all()
+			"copertina":
+				Game.bot = ""
+				m.title()
+				m._tcam.fov = 50
+				m.menus.visible = false
+				await fr(24)
+				await t.b.shot("copertina")
+				Game.bot = "foto"
 			"titolo":
 				Game.bot = ""
 				m.title()
 				m._tcam.fov = 50
-				await fr(90)
+				await fr(34)
 				await t.b.shot("titolo")
 				m.menus.settings()
 				await fr(4)
@@ -149,5 +182,5 @@ func run(x: Object, scenes: String) -> void:
 				p.cam.cam.make_current()
 				await fr(4)
 				p.die()
-				await fr(100)
+				await fr(36)
 				await t.b.shot("morte")

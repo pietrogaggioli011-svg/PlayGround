@@ -51,6 +51,15 @@ func _ready() -> void:
 	add_springs([["cape_l_1", "cape_l_5", .55, .55, .85], ["cape_c_1", "cape_c_5", .5, .55, .85], ["cape_r_1", "cape_r_5", .55, .55, .85], ["tabf_1", "tabf_3", .7, .6, .8], ["tabb_1", "tabb_3", .7, .6, .8]])
 	trail = BladeTrail.make(grip, .35, 1.0, Color(.80, .86, 1.0), .5)
 	add_child(trail)
+	var lamp := OmniLight3D.new()
+	lamp.light_color = Color(1, .86, .72)
+	lamp.light_energy = .75
+	lamp.omni_range = 7.5
+	lamp.omni_attenuation = 1.4
+	lamp.light_specular = .6
+	lamp.light_volumetric_fog_energy = 0.0
+	lamp.position = Vector3(.8, 2.5, 1.7)
+	add_child(lamp)
 	refresh_stats(true)
 	play("idle", 0.0)
 

@@ -215,7 +215,7 @@ func settings() -> void:
 		q.text = "‹  %s  ›" % qn[Game.settings.quality]
 		Game.save_settings())
 	_row(v, "Qualità grafica", q)
-	for s in [["Volume generale", "master", 0.0, 1.0], ["Musica", "music", 0.0, 1.0], ["Effetti", "sfx", 0.0, 1.0], ["Sensibilità mouse", "sens", .2, 3.0], ["Sensibilità stick", "pad_sens", .3, 2.5], ["Vibrazione schermo", "shake", 0.0, 1.5]]:
+	for s in [["Luminosità", "bright", .6, 1.8], ["Volume generale", "master", 0.0, 1.0], ["Musica", "music", 0.0, 1.0], ["Effetti", "sfx", 0.0, 1.0], ["Sensibilità mouse", "sens", .2, 3.0], ["Sensibilità stick", "pad_sens", .3, 2.5], ["Vibrazione schermo", "shake", 0.0, 1.5]]:
 		var sl := HSlider.new()
 		sl.min_value = s[2]
 		sl.max_value = s[3]

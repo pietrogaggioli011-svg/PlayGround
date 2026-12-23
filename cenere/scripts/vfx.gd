@@ -27,6 +27,7 @@ func mat(t: String, additive: float, energy := 1.0, atlas := 1, soft := 0.4, str
 		m.set_shader_parameter("atlas", Vector2(atlas, atlas))
 		m.set_shader_parameter("soft", 0.0 if Game.compat else soft)
 		m.set_shader_parameter("stretch", stretch)
+		m.set_shader_parameter("near_fade", 4.2 if t == "smoke" else .6)
 		_mats[k] = m
 	return _mats[k]
 
@@ -234,10 +235,10 @@ func slam(pos: Vector3, k := 1.0, fire := false) -> void:
 	Game.shake(clampf(.75 * k - dd * .03, 0.0, .9))
 
 func fireburst(pos: Vector3, k := 1.0) -> void:
-	burst(pos, {"mat": mat("smoke", 1.0, 3.2, 2, .5), "n": int(26 * k), "life": .75, "sphere": .4 * k, "dir": Vector3.UP, "spread": 32.0, "v0": 1.5, "v1": 6.5 * k, "damp": 3.0, "s0": .5 * k, "s1": 1.25 * k, "spin": 90.0, "sc": [Vector2(0, .4), Vector2(.4, 1), Vector2(1, .5)], "ramp": grad([Color(1, .8, .45, .9), Color(1, .38, .08, .8), Color(.5, .07, .01, 0)], [0, .3, 1])})
+	burst(pos, {"mat": mat("smoke", 1.0, .85, 2, .5), "n": int(20 * k), "life": .75, "sphere": .4 * k, "dir": Vector3.UP, "spread": 32.0, "v0": 1.5, "v1": 6.5 * k, "damp": 3.0, "s0": .5 * k, "s1": 1.25 * k, "spin": 90.0, "sc": [Vector2(0, .4), Vector2(.4, 1), Vector2(1, .5)], "ramp": grad([Color(1, .62, .25, .85), Color(1, .27, .045, .75), Color(.45, .05, .01, 0)], [0, .3, 1])})
 	burst(pos, {"mat": mat("smoke", 0.0, 1.0, 2, .6), "n": int(10 * k), "life": 1.8, "sphere": .4 * k, "dir": Vector3.UP, "spread": 22.0, "v0": 1.5, "v1": 3.5, "damp": 1.0, "s0": .7 * k, "s1": 1.3 * k, "spin": 30.0, "sc": [Vector2(0, .5), Vector2(1, 1.8)], "ramp": grad([Color(.03, .028, .028, 0), Color(.03, .028, .028, .5), Color(.05, .05, .05, 0)], [0, .3, 1])})
 	embers(pos, int(30 * k), 1.6)
-	flash(pos + Vector3.UP * .8, Color(1, .48, .16), 9.0 * k, 11.0 * k, .55)
+	flash(pos + Vector3.UP * .8, Color(1, .42, .13), 6.0 * k, 11.0 * k, .55)
 
 func embers(pos: Vector3, n := 24, life := 1.5) -> void:
 	burst(pos, {"mat": mat("glow", 1.0, 5.0, 1, 0.0), "n": n, "life": life, "sphere": .5, "dir": Vector3.UP, "spread": 50.0, "v0": 1.0, "v1": 4.5, "grav": Vector3(0, .8, 0), "damp": 1.4, "turb": 1.6, "s0": .018, "s1": .05, "ramp": grad([Color(1, .75, .4, 1), Color(1, .35, .08, 1), Color(.6, .05, .01, 0)], [0, .6, 1])})
@@ -275,7 +276,7 @@ func eruption(pos: Vector3, radius: float, delay: float, dmg: float, src: Node3D
 	if Game.level == null or not is_instance_valid(src):
 		return
 	fireburst(pos, radius * .75)
-	burst(pos, {"mat": mat("smoke", 1.0, 3.6, 2, .5), "n": 26, "life": .8, "sphere": radius * .35, "dir": Vector3.UP, "spread": 7.0, "v0": 4.0, "v1": 11.0, "damp": 6.0, "s0": .7, "s1": 1.5, "spin": 120.0, "ramp": grad([Color(1, .85, .5, 1), Color(1, .36, .07, .9), Color(.5, .06, .01, 0)], [0, .35, 1])})
+	burst(pos, {"mat": mat("smoke", 1.0, .95, 2, .5), "n": 22, "life": .8, "sphere": radius * .35, "dir": Vector3.UP, "spread": 7.0, "v0": 4.0, "v1": 11.0, "damp": 6.0, "s0": .7, "s1": 1.5, "spin": 120.0, "ramp": grad([Color(1, .62, .25, .9), Color(1, .26, .04, .8), Color(.45, .05, .01, 0)], [0, .35, 1])})
 	splat(pos, "scorch", Color(.02, .015, .015, .95), radius * 2.2, 16.0)
 	Sfx.at("fire_burst", pos, 3.0, randf_range(.9, 1.1))
 	Game.shake(.28)

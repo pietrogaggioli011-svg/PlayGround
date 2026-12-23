@@ -53,12 +53,12 @@ void fragment() {
 	}
 	float em = max(ember, ember_base);
 	if (em > 0.0) {
-		vec4 c = texture(fx_noise, UV * 1.15 + vec2(0.0, TIME * 0.015));
-		float cr = smoothstep(0.075, 0.0, abs(c.g - 0.5)) + 0.6 * smoothstep(0.03, 0.0, abs(texture(fx_noise, UV * 3.1).g - 0.5));
+		float n1 = texture(fx_noise, UV * 0.85 + vec2(0.0, TIME * 0.006)).g; float n2 = texture(fx_noise, UV * 2.3).r; float mask = smoothstep(0.62 - 0.30 * min(em, 1.0), 0.80 - 0.18 * min(em, 1.0), texture(fx_noise, UV * 0.42 + 0.17).b);
+		float cr = (smoothstep(0.022, 0.0, abs(n1 - 0.5)) + 0.7 * smoothstep(0.014, 0.0, abs(n2 - 0.5)) + 0.10 * smoothstep(0.11, 0.0, abs(n1 - 0.5))) * mask;
 		float pulse = 0.72 + 0.28 * sin(TIME * 2.3 + wp.y * 3.0);
 		EMISSION += ember_color * cr * em * pulse * (2.2 + 3.0 * COLOR.b);
 	}
-	EMISSION += vec3(1.0, 0.35, 0.18) * flash * 0.5;
+	EMISSION += vec3(1.0, 0.35, 0.18) * flash * 0.10;
 	ALBEDO = a; ROUGHNESS = clamp(rough, 0.05, 1.0); METALLIC = clamp(metal, 0.0, 1.0); SPECULAR = specular_amt;
 	NORMAL_MAP = nm; NORMAL_MAP_DEPTH = nd;
 	AO = orm.r * ao; AO_LIGHT_AFFECT = 0.35;
