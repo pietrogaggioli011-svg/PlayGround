@@ -1,0 +1,174 @@
+{
+ "idle": {
+  "len": 4.0,
+  "loop": true
+ },
+ "walk": {
+  "len": 1.3,
+  "loop": true,
+  "speed": 0.8547008547008546
+ },
+ "run": {
+  "len": 0.74,
+  "loop": true,
+  "speed": 3.53925353925354
+ },
+ "strafe": {
+  "len": 1.2,
+  "loop": true,
+  "speed": 0.8064516129032258
+ },
+ "combo": {
+  "len": 3.2,
+  "loop": false,
+  "hit": [
+   0.78,
+   0.94
+  ],
+  "hit2": [
+   1.4,
+   1.56
+  ],
+  "hit3": [
+   2.16,
+   2.32
+  ],
+  "lunge": [
+   [
+    0.62,
+    0.9,
+    1.6
+   ],
+   [
+    1.22,
+    1.52,
+    1.6
+   ],
+   [
+    1.95,
+    2.26,
+    2.0
+   ]
+  ],
+  "swing": 0.74,
+  "swing2": 1.36,
+  "swing3": 2.1,
+  "slam": 2.28,
+  "dmg": 1.0
+ },
+ "slam": {
+  "len": 2.7,
+  "loop": false,
+  "hit": [
+   1.24,
+   1.4
+  ],
+  "lunge": [
+   [
+    1.02,
+    1.32,
+    2.6
+   ]
+  ],
+  "swing": 1.18,
+  "slam": 1.36,
+  "dmg": 1.5
+ },
+ "thrust": {
+  "len": 2.2,
+  "loop": false,
+  "hit": [
+   0.92,
+   1.12
+  ],
+  "lunge": [
+   [
+    0.8,
+    1.06,
+    4.6
+   ]
+  ],
+  "swing": 0.86,
+  "dmg": 1.2
+ },
+ "leap": {
+  "len": 2.9,
+  "loop": false,
+  "hit": [
+   1.26,
+   1.44
+  ],
+  "lunge": [
+   [
+    0.7,
+    1.3,
+    1.0
+   ]
+  ],
+  "air": [
+   0.7,
+   1.3
+  ],
+  "swing": 1.16,
+  "slam": 1.34,
+  "dmg": 1.7
+ },
+ "plunge": {
+  "len": 3.4,
+  "loop": false,
+  "hit": [
+   1.42,
+   1.46
+  ],
+  "cast": 1.42,
+  "lunge": [],
+  "swing": 1.3,
+  "dmg": 0.0
+ },
+ "spin": {
+  "len": 2.4,
+  "loop": false,
+  "hit": [
+   0.92,
+   1.3
+  ],
+  "lunge": [
+   [
+    0.75,
+    1.25,
+    2.4
+   ]
+  ],
+  "spin": [
+   0.8,
+   1.32
+  ],
+  "swing": 0.86,
+  "dmg": 1.3
+ },
+ "roar": {
+  "len": 3.4,
+  "loop": false,
+  "roar": 1.0
+ },
+ "kneel": {
+  "len": 4.0,
+  "loop": true
+ },
+ "rise": {
+  "len": 2.6,
+  "loop": false
+ },
+ "hit": {
+  "len": 0.5,
+  "loop": false
+ },
+ "stagger": {
+  "len": 3.6,
+  "loop": false
+ },
+ "death": {
+  "len": 3.6,
+  "loop": false
+ }
+}

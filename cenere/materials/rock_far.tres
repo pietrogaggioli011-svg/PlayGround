@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://shaders/far.gdshader" id="s"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("s")
+shader_parameter/col = Color(0.235, 0.225, 0.245, 1)
+shader_parameter/haze = Color(0.37, 0.34, 0.35, 1)

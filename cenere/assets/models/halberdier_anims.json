@@ -1,0 +1,85 @@
+{
+ "idle": {
+  "len": 3.6,
+  "loop": true
+ },
+ "walk": {
+  "len": 1.16,
+  "loop": true,
+  "speed": 0.8342602892102337
+ },
+ "run": {
+  "len": 0.72,
+  "loop": true,
+  "speed": 2.9987373737373737
+ },
+ "strafe": {
+  "len": 1.0,
+  "loop": true,
+  "speed": 0.8333333333333334
+ },
+ "atk_a": {
+  "len": 2.1,
+  "loop": false,
+  "hit": [
+   0.88,
+   1.06
+  ],
+  "lunge": [
+   [
+    0.72,
+    1.0,
+    1.4
+   ]
+  ],
+  "swing": 0.84,
+  "dmg": 1.2
+ },
+ "atk_b": {
+  "len": 1.8,
+  "loop": false,
+  "hit": [
+   0.74,
+   0.88
+  ],
+  "lunge": [
+   [
+    0.6,
+    0.84,
+    2.4
+   ]
+  ],
+  "swing": 0.7,
+  "dmg": 1.1
+ },
+ "atk_c": {
+  "len": 2.4,
+  "loop": false,
+  "hit": [
+   1.1,
+   1.24
+  ],
+  "lunge": [
+   [
+    0.92,
+    1.18,
+    1.7
+   ]
+  ],
+  "swing": 1.04,
+  "dmg": 1.5,
+  "slam": 1.2
+ },
+ "hit": {
+  "len": 0.55,
+  "loop": false
+ },
+ "stagger": {
+  "len": 3.0,
+  "loop": false
+ },
+ "death": {
+  "len": 3.2,
+  "loop": false
+ }
+}

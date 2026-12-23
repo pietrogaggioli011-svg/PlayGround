@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" load_steps=6 format=3]
+
+[ext_resource type="Shader" path="res://shaders/surface.gdshader" id="s"]
+[ext_resource type="Texture2D" path="res://assets/textures/mail_a.webp" id="t0"]
+[ext_resource type="Texture2D" path="res://assets/textures/mail_n.webp" id="t1"]
+[ext_resource type="Texture2D" path="res://assets/textures/mail_orm.webp" id="t2"]
+[ext_resource type="Texture2D" path="res://assets/textures/fx_noise.png" id="t3"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("s")
+shader_parameter/tex_a = ExtResource("t0")
+shader_parameter/tex_n = ExtResource("t1")
+shader_parameter/tex_orm = ExtResource("t2")
+shader_parameter/fx_noise = ExtResource("t3")
+shader_parameter/uv_scale = 3.2
+shader_parameter/tint = Color(0.85, 0.85, 0.88, 1)
+shader_parameter/dirt = 0.6
+shader_parameter/normal_depth = 1.5

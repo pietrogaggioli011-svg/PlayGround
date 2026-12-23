@@ -1,0 +1,231 @@
+{
+ "idle": {
+  "len": 3.2,
+  "loop": true
+ },
+ "walk": {
+  "len": 1.06,
+  "loop": true,
+  "speed": 0.9433962264150944
+ },
+ "jog": {
+  "len": 0.7,
+  "loop": true,
+  "speed": 3.1818181818181817
+ },
+ "sprint": {
+  "len": 0.58,
+  "loop": true,
+  "speed": 5.983772819472616
+ },
+ "jog_b": {
+  "len": 0.8,
+  "loop": true,
+  "speed": 1.5624999999999998
+ },
+ "jog_r": {
+  "len": 0.74,
+  "loop": true,
+  "speed": 1.6516516516516517
+ },
+ "jog_l": {
+  "len": 0.74,
+  "loop": true,
+  "speed": 1.6516516516516517
+ },
+ "jog_f": {
+  "len": 0.76,
+  "loop": true,
+  "speed": 2.0242914979757085
+ },
+ "block": {
+  "len": 2.4,
+  "loop": true
+ },
+ "block_hit": {
+  "len": 0.42,
+  "loop": false
+ },
+ "atk1": {
+  "len": 1.05,
+  "loop": false,
+  "hit": [
+   0.36,
+   0.52
+  ],
+  "cancel": 0.66,
+  "lunge": [
+   [
+    0.22,
+    0.5,
+    1.15
+   ]
+  ],
+  "swing": 0.33
+ },
+ "atk2": {
+  "len": 1.05,
+  "loop": false,
+  "hit": [
+   0.32,
+   0.47
+  ],
+  "cancel": 0.62,
+  "lunge": [
+   [
+    0.16,
+    0.46,
+    1.2
+   ]
+  ],
+  "swing": 0.28
+ },
+ "atk3": {
+  "len": 1.3,
+  "loop": false,
+  "hit": [
+   0.46,
+   0.62
+  ],
+  "cancel": 0.86,
+  "lunge": [
+   [
+    0.28,
+    0.58,
+    1.5
+   ]
+  ],
+  "swing": 0.43,
+  "heavy": 1
+ },
+ "heavy": {
+  "len": 1.65,
+  "loop": false,
+  "hit": [
+   0.82,
+   0.98
+  ],
+  "cancel": 1.25,
+  "lunge": [
+   [
+    0.62,
+    0.92,
+    2.1
+   ]
+  ],
+  "swing": 0.78,
+  "heavy": 2,
+  "charge": 0.6
+ },
+ "run_atk": {
+  "len": 1.15,
+  "loop": false,
+  "hit": [
+   0.3,
+   0.46
+  ],
+  "cancel": 0.8,
+  "lunge": [
+   [
+    0,
+    0.42,
+    2.6
+   ]
+  ],
+  "swing": 0.27
+ },
+ "parry": {
+  "len": 0.8,
+  "loop": false,
+  "parry": [
+   0.08,
+   0.3
+  ],
+  "cancel": 0.6,
+  "swing": 0.06
+ },
+ "riposte": {
+  "len": 1.75,
+  "loop": false,
+  "hit": [
+   0.44,
+   0.5
+  ],
+  "cancel": 1.45,
+  "lunge": [
+   [
+    0.24,
+    0.44,
+    0.9
+   ]
+  ],
+  "swing": 0.36
+ },
+ "roll": {
+  "len": 0.78,
+  "loop": false,
+  "iframe": [
+   0.02,
+   0.46
+  ],
+  "cancel": 0.62,
+  "lunge": [
+   [
+    0,
+    0.6,
+    4.3
+   ]
+  ]
+ },
+ "backstep": {
+  "len": 0.52,
+  "loop": false,
+  "iframe": [
+   0.0,
+   0.24
+  ],
+  "cancel": 0.4,
+  "lunge": [
+   [
+    0.02,
+    0.3,
+    -2.2
+   ]
+  ]
+ },
+ "hit": {
+  "len": 0.62,
+  "loop": false
+ },
+ "knock": {
+  "len": 1.55,
+  "loop": false
+ },
+ "death": {
+  "len": 2.6,
+  "loop": false
+ },
+ "drink": {
+  "len": 1.55,
+  "loop": false,
+  "cancel": 1.15,
+  "sip": 0.62
+ },
+ "sit": {
+  "len": 1.5,
+  "loop": false
+ },
+ "sit_idle": {
+  "len": 4.0,
+  "loop": true
+ },
+ "stand": {
+  "len": 1.2,
+  "loop": false
+ },
+ "touch": {
+  "len": 1.7,
+  "loop": false,
+  "act": 0.75
+ }
+}

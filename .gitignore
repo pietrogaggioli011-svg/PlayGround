@@ -1,0 +1,6 @@
+# Godot
+.godot/
+cenere/build/
+*.tmp
+__pycache__/
+*.blend1
